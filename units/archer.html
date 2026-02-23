@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Batalia - Archer Model</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body { margin: 0; background: #1e293b; font-family: 'Segoe UI', sans-serif; }
+        canvas { display: block; }
+        .controls { position: fixed; top: 20px; left: 20px; background: rgba(255,255,255,0.95); padding: 20px; border-radius: 12px; }
+        .controls h2 { margin: 0 0 15px 0; color: #1e293b; }
+        .control-group { margin: 10px 0; }
+        .control-group label { display: block; font-size: 0.85rem; color: #64748b; margin-bottom: 5px; }
+        .control-group input { width: 100%; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-green { background: #16a34a; color: white; }
+        .info { position: fixed; bottom: 20px; left: 20px; color: rgba(255,255,255,0.6); font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h2>🏹 Archer</h2>
+        <p style="color:#64748b; font-size:0.85rem; margin:0 0 15px 0;">HP: 5 | AP: 2 | Range: 3</p>
+
+        <div class="control-group">
+            <label>Komanda:</label>
+            <button class="btn btn-red" onclick="setTeam('red')">Red</button>
+            <button class="btn btn-green" onclick="setTeam('green')">Green</button>
+        </div>
+
+        <div class="control-group">
+            <label>Bazės aukštis:</label>
+            <input type="range" id="baseHeight" min="0.1" max="0.5" step="0.05" value="0.25" onchange="updateModel()">
+        </div>
+
+        <div class="control-group">
+            <label>Lanko dydis:</label>
+            <input type="range" id="bowSize" min="0.2" max="0.5" step="0.05" value="0.35" onchange="updateModel()">
+        </div>
+
+        <div class="control-group">
+            <label>Kūno aukštis:</label>
+            <input type="range" id="bodyHeight" min="0.3" max="0.8" step="0.05" value="0.5" onchange="updateModel()">
+        </div>
+
+        <div class="control-group">
+            <label>Rotacija:</label>
+            <input type="range" id="rotation" min="0" max="360" step="30" value="0" onchange="updateRotation()">
+        </div>
+    </div>
+
+    <div class="info">Pelė: sukti kamerą | Scroll: zoom</div>
+
+    <script>
+    let scene, camera, renderer, unitGroup;
+    let currentTeam = 'red';
+
+    const RCOL = 0xef4444, GCOL = 0x16a34a;
+    const RCOL_BASE = 0xfecaca, GCOL_BASE = 0xbbf7d0;
+
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b);
+
+        camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(3, 3, 3);
+        camera.lookAt(0, 0.5, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 10, 5);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(10, 10),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        scene.add(new THREE.GridHelper(4, 8, 0x444444, 0x333333));
+
+        createModel();
+        setupControls();
+        animate();
+    }
+
+    function createModel() {
+        if (unitGroup) scene.remove(unitGroup);
+        unitGroup = new THREE.Group();
+
+        const color = currentTeam === 'red' ? RCOL : GCOL;
+        const baseColor = currentTeam === 'red' ? RCOL_BASE : GCOL_BASE;
+
+        const baseHeight = parseFloat(document.getElementById('baseHeight').value);
+        const bowSize = parseFloat(document.getElementById('bowSize').value);
+        const bodyHeight = parseFloat(document.getElementById('bodyHeight').value);
+
+        // ===== BASE HEXAGON =====
+        const hexRadius = 0.65;
+        const hexShape = new THREE.Shape();
+        for (let i = 0; i < 6; i++) {
+            const angle = (i * 60 + 30) * Math.PI / 180;
+            const x = hexRadius * Math.cos(angle);
+            const y = hexRadius * Math.sin(angle);
+            if (i === 0) hexShape.moveTo(x, y);
+            else hexShape.lineTo(x, y);
+        }
+        hexShape.closePath();
+
+        const baseGeo = new THREE.ExtrudeGeometry(hexShape, {
+            depth: baseHeight,
+            bevelEnabled: true,
+            bevelThickness: 0.05,
+            bevelSize: 0.03,
+            bevelSegments: 2
+        });
+        const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.5 });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.rotation.x = -Math.PI / 2;
+        base.position.y = 0.05;
+        base.castShadow = true;
+        unitGroup.add(base);
+
+        // ===== DIRECTION INDICATOR =====
+        const edgeMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.3, metalness: 0.2 });
+        const edgeY = baseHeight + 0.1;
+
+        const vertices = [];
+        for (let i = 0; i < 6; i++) {
+            const angle = (i * 60 + 30) * Math.PI / 180;
+            vertices.push({
+                x: hexRadius * Math.cos(angle),
+                z: -hexRadius * Math.sin(angle)
+            });
+        }
+
+        const frontEdges = [
+            { from: 5, to: 0 },
+            { from: 4, to: 5 },
+            { from: 0, to: 1 },
+        ];
+
+        for (let edge of frontEdges) {
+            const v1 = vertices[edge.from];
+            const v2 = vertices[edge.to];
+            const midX = (v1.x + v2.x) / 2;
+            const midZ = (v1.z + v2.z) / 2;
+            const edgeLen = Math.hypot(v2.x - v1.x, v2.z - v1.z);
+            const edgeAngle = Math.atan2(v2.z - v1.z, v2.x - v1.x);
+
+            const edgeGeo = new THREE.BoxGeometry(edgeLen * 0.9, 0.12, 0.12);
+            const edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+            edgeMesh.position.set(midX, edgeY, midZ);
+            edgeMesh.rotation.y = -edgeAngle;
+            edgeMesh.castShadow = true;
+            unitGroup.add(edgeMesh);
+        }
+
+        // ===== ARCHER BODY =====
+        const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.5 });
+        const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.2, bodyHeight, 8),
+            bodyMat
+        );
+        body.position.y = baseHeight + bodyHeight / 2;
+        body.castShadow = true;
+        unitGroup.add(body);
+
+        // Head
+        const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.15, 16, 16),
+            bodyMat
+        );
+        head.position.y = baseHeight + bodyHeight + 0.1;
+        head.castShadow = true;
+        unitGroup.add(head);
+
+        // ===== BOW =====
+        const bowMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.6 });
+        const bow = new THREE.Mesh(
+            new THREE.TorusGeometry(bowSize, 0.03, 8, 16, Math.PI),
+            bowMat
+        );
+        bow.position.set(0.25, baseHeight + bodyHeight * 0.6, 0);
+        bow.rotation.z = Math.PI / 2;
+        bow.rotation.y = Math.PI / 2;
+        bow.castShadow = true;
+        unitGroup.add(bow);
+
+        // Bow string
+        const stringMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
+        const string = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.005, 0.005, bowSize * 2, 4),
+            stringMat
+        );
+        string.position.set(0.25, baseHeight + bodyHeight * 0.6, 0);
+        string.rotation.z = Math.PI / 2;
+        unitGroup.add(string);
+
+        // Arrow
+        const arrowMat = new THREE.MeshStandardMaterial({ color: 0x4a3728 });
+        const arrow = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.015, 0.015, 0.5, 6),
+            arrowMat
+        );
+        arrow.position.set(0.4, baseHeight + bodyHeight * 0.6, 0);
+        arrow.rotation.z = Math.PI / 2;
+        unitGroup.add(arrow);
+
+        // Arrow head
+        const arrowHead = new THREE.Mesh(
+            new THREE.ConeGeometry(0.04, 0.1, 6),
+            new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.5 })
+        );
+        arrowHead.position.set(0.68, baseHeight + bodyHeight * 0.6, 0);
+        arrowHead.rotation.z = -Math.PI / 2;
+        unitGroup.add(arrowHead);
+
+        // ===== HP BAR =====
+        const hpY = baseHeight + bodyHeight + 0.4;
+        const hpBg = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.8, 0.1),
+            new THREE.MeshBasicMaterial({ color: 0x333333, side: THREE.DoubleSide })
+        );
+        hpBg.position.y = hpY;
+        hpBg.rotation.y = Math.PI / 4;
+        unitGroup.add(hpBg);
+
+        const hpFill = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.78, 0.08),
+            new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
+        );
+        hpFill.position.set(0, hpY, 0.001);
+        hpFill.rotation.y = Math.PI / 4;
+        unitGroup.add(hpFill);
+
+        scene.add(unitGroup);
+        updateRotation();
+    }
+
+    function updateModel() { createModel(); }
+    function updateRotation() {
+        const rot = parseFloat(document.getElementById('rotation').value) * Math.PI / 180;
+        if (unitGroup) unitGroup.rotation.y = rot;
+    }
+    function setTeam(team) { currentTeam = team; createModel(); }
+
+    function setupControls() {
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+        let spherical = { theta: Math.PI / 4, phi: Math.PI / 4, radius: 5 };
+
+        function updateCamera() {
+            camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+            camera.position.y = spherical.radius * Math.cos(spherical.phi);
+            camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+            camera.lookAt(0, 0.5, 0);
+        }
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            prevMouse = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('mouseup', () => isDragging = false);
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            spherical.theta += (e.clientX - prevMouse.x) * 0.01;
+            spherical.phi = Math.max(0.3, Math.min(Math.PI - 0.3, spherical.phi + (e.clientY - prevMouse.y) * 0.01));
+            prevMouse = { x: e.clientX, y: e.clientY };
+            updateCamera();
+        });
+        renderer.domElement.addEventListener('wheel', (e) => {
+            spherical.radius = Math.max(2, Math.min(10, spherical.radius + e.deltaY * 0.01));
+            updateCamera();
+        });
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        updateCamera();
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+    }
+
+    init();
+    </script>
+</body>
+</html>

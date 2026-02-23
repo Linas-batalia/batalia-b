@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batalia</title>
+    <style>
+        /* LIGHT MODE BACKGROUND */
+        body { margin: 0; overflow: hidden; background-color: #f1f5f9; font-family: 'Inter', 'Segoe UI', sans-serif; color: #1e293b; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        canvas { background-color: #ffffff; cursor: default; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-radius: 8px; display: block; }
+        .controls { position: absolute; top: 15px; text-align: center; pointer-events: none; z-index: 10; }
+        
+        /* UI Colors */
+        .action-menu { position: absolute; display: none; flex-direction: row; gap: 8px; background: white; padding: 10px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 200; pointer-events: auto; transform: translate(-50%, -100%); margin-top: -15px; border: 1px solid #e2e8f0; }
+        .action-btn { border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: all 0.1s; font-size: 0.85rem; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .action-btn:hover { transform: translateY(-1px); filter: brightness(0.95); }
+        
+        .btn-move { background-color: #4ade80; color: #064e3b; }
+        .btn-shoot { background-color: #f87171; color: #7f1d1d; }
+        .btn-defend { background-color: #6366f1; color: white; }
+        .btn-counter { background-color: #f59e0b; color: white; }
+        .btn-rotate { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+        .sidebar, .sidebar-right { position: absolute; top: 50%; transform: translateY(-50%); background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 12px; z-index: 50; width: 140px; pointer-events: auto; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; }
+        .sidebar { left: 20px; max-height: 80vh; overflow-y: auto; }
+        .sidebar.hidden { transform: translateY(-50%) translateX(-160%); opacity: 0; pointer-events: none; }
+        .sidebar-right { right: 20px; text-align: center; }
+        
+        .recruit-toggle-btn { position: absolute; bottom: 20px; left: 20px; background-color: #1e293b; color: white; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; z-index: 60; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 8px; transition: all 0.2s; font-size: 0.9rem; }
+        .recruit-toggle-btn:hover { background-color: #334155; transform: scale(1.05); }
+        
+        .turn-display { font-size: 2rem; font-weight: 800; color: #0f172a; margin: 5px 0; }
+        .team-indicator { padding: 8px; border-radius: 6px; font-weight: 800; margin-bottom: 10px; text-transform: uppercase; font-size: 0.8rem; }
+        
+        /* Team Styles */
+        .team-red { background-color: #fee2e2; color: #ef4444; border: 2px solid #ef4444; }
+        .team-green { background-color: #dcfce7; color: #16a34a; border: 2px solid #16a34a; }
+        
+        .end-turn-btn { background-color: #f59e0b; color: white; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
+        .end-turn-btn:hover { background-color: #d97706; }
+        .restart-btn { background-color: #ef4444; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.85rem; margin-top: 15px; transition: background 0.2s; }
+        .restart-btn:hover { background-color: #b91c1c; }
+        
+        .spawn-btn { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #e2e8f0; background: white; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 0.85rem; }
+        .spawn-btn.active { border-color: #6366f1; background: #e0e7ff; color: #4338ca; }
+        
+        h1 { margin: 0; font-size: 1.5rem; color: #0f172a; letter-spacing: 1px; }
+        p { margin: 2px 0 0 0; font-size: 0.8rem; color: #64748b; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h1>Batalia</h1>
+        <p>Tactical Hex Warfare</p>
+    </div>
+
+    <div id="recruit-sidebar" class="sidebar hidden">
+        <h4 style="margin:0 0 5px 0;">Recruit</h4>
+        <div style="display:flex; gap:4px; background:#f1f5f9; padding:4px; border-radius:6px; margin-bottom:5px">
+            <button id="btn-team-red" style="flex:1; border:2px solid #0f172a; border-radius:4px; cursor:pointer;" class="team-red" onclick="setSpawnTeam('red')">Red</button>
+            <button id="btn-team-green" style="flex:1; border:none; border-radius:4px; cursor:pointer;" onclick="setSpawnTeam('green')">Green</button>
+        </div>
+        <button id="btn-spawn-shieldman" class="spawn-btn" onclick="togglePlacing('shieldman')">🛡️ Shieldman</button>
+        <button id="btn-spawn-archer" class="spawn-btn" onclick="togglePlacing('archer')">🏹 Archer</button>
+        <button id="btn-spawn-knight" class="spawn-btn" onclick="togglePlacing('knight')">♞ Knight</button>
+        <button id="btn-spawn-general" class="spawn-btn" onclick="togglePlacing('general')">👑 General</button>
+        <button id="btn-mode-delete" class="spawn-btn" onclick="toggleDeleting()">🗑️ Delete</button>
+    </div>
+
+    <button class="recruit-toggle-btn" onclick="toggleRecruitMenu()">⚔️ Recruit Units</button>
+
+    <div class="sidebar-right">
+        <h4 style="margin:0;">Round</h4>
+        <div id="turn-counter" class="turn-display">1</div>
+        <div id="active-team-indicator" class="team-indicator team-red">RED TURN</div>
+        <button class="end-turn-btn" onclick="endTurn()">End Turn</button>
+        <button class="restart-btn" onclick="resetGame()">RESTART</button>
+        <button class="restart-btn" style="background-color: #6366f1; margin-top: 10px;" onclick="location.reload()">Restart alpha</button>
+    </div>
+
+    <div id="actionMenu" class="action-menu">
+        <button id="btn-move-action" class="action-btn btn-move" onclick="triggerAction('move')">Move</button>
+        <button id="btn-shoot-action" class="action-btn btn-shoot" onclick="triggerAction('shoot')">Shoot</button>
+        <button id="btn-defend-action" class="action-btn btn-defend" onclick="triggerAction('defend')">Defend</button>
+        <button id="btn-counter-action" class="action-btn btn-counter" onclick="triggerAction('counter')">Counterattack</button>
+        <button class="action-btn btn-rotate" onclick="triggerAction('rotateLeft')">↺</button>
+        <button class="action-btn btn-rotate" onclick="triggerAction('rotateRight')">↻</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const RCOL = '#ef4444', GCOL = '#16a34a';
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const menuEl = document.getElementById('actionMenu');
+        const recruitSidebar = document.getElementById('recruit-sidebar');
+
+        const BOARD_COLS = 11, BOARD_ROWS = 9, HEX_SIZE = 40;
+        let turnNumber = 1, activeTeam = 'red'; 
+        let scale = 1, bW = 0, bH = 0;
+        let pieces = []; 
+        const grid = new Map();
+        const columnCounts = [7, 8, 9, 10, 11, 10, 9, 8, 7];
+
+        let mouseX = -1, mouseY = -1, hoveredHex = null;
+        let draggedPiece = null, selectedPiece = null; 
+        let interactionState = 'idle'; 
+        let dragStartPos = { x: 0, y: 0 };
+        let manualPath = []; 
+        let manualPathCost = 0;
+        let reachableHexes = new Map();
+        let spawnTeam = 'red', placingType = null;
+        let activeProjectiles = [], activeCombat = null;
+
+        window.toggleRecruitMenu = () => recruitSidebar.classList.toggle('hidden');
+        function closeMenu() { menuEl.style.display = 'none'; }
+
+        // --- MATH UTILITIES ---
+        function oddRToCube(col, row) {
+            const q = col - (row - (row & 1)) / 2;
+            const r = row;
+            return { q, r, s: -q - r };
+        }
+        function getNeighbors(c, r) {
+            const offsets = (r % 2) ? [[1,0], [1,-1], [0,-1], [-1,0], [0,1], [1,1]] : [[1,0], [0,-1], [-1,-1], [-1,0], [-1,1], [0,1]];
+            return offsets.map(o => ({c: c + o[0], r: r + o[1]}));
+        }
+        function isNearEnemy(c, r, friendlyColor) {
+            return getNeighbors(c, r).some(n => {
+                const p = pieces.find(x => x.c === n.c && x.r === n.r);
+                return p && p.color !== friendlyColor;
+            });
+        }
+        function normalizeAngle(a) {
+            while (a <= -Math.PI) a += Math.PI * 2;
+            while (a > Math.PI) a -= Math.PI * 2;
+            return a;
+        }
+        function snapRotation(angle) {
+            const step = Math.PI / 3;
+            return Math.round(angle / step) * step;
+        }
+        function getHexCenter(c, r) {
+            const ts = HEX_SIZE * scale, w = Math.sqrt(3) * ts, h = 2 * ts;
+            return { x: (c * w + (r % 2 ? w/2 : 0)) + w/2, y: (r * h * 0.75) + h/2 };
+        }
+        function getLocalCoordinates(px, py) {
+            const cx = canvas.width/2, cy = canvas.height/2, dx = px - cx, dy = py - cy;
+            const ca = 0, sa = -1; 
+            return { x: (dx*ca - dy*sa) + bW/2, y: (dx*sa + dy*ca) + bH/2 };
+        }
+        function getHexAt(px, py) {
+            const loc = getLocalCoordinates(px, py);
+            const ts = HEX_SIZE * scale;
+            let best = null, minD = Infinity;
+            grid.forEach((v, k) => {
+                const [c, r] = k.split(',').map(Number);
+                const cnt = getHexCenter(c, r);
+                const d = Math.hypot(loc.x - cnt.x, loc.y - cnt.y);
+                if (d < minD && d < ts * 0.95) { minD = d; best = {c, r}; }
+            });
+            return best;
+        }
+        
+        function adjustColor(color, amount) {
+            return '#' + color.replace(/^#/, '').replace(/../g, color => ('0'+Math.min(255, Math.max(0, parseInt(color, 16) + amount)).toString(16)).substr(-2));
+        }
+
+        // --- DRAWING HELPERS ---
+        function drawHexagon(ctx, x, y, size, color, stroke) {
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a = (60*i-30)*Math.PI/180;
+                if (i === 0) ctx.moveTo(x + size*Math.cos(a), y + size*Math.sin(a));
+                else ctx.lineTo(x + size*Math.cos(a), y + size*Math.sin(a));
+            }
+            ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        // 2D TOKEN DRAWING
+        function drawTokenBase(ctx, x, y, size, color, rotation, bgColor) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation); 
+            const pts = [];
+            for (let i = 0; i < 6; i++) {
+                const a = (60 * i - 30) * Math.PI / 180;
+                pts.push({ x: size * Math.cos(a), y: size * Math.sin(a) });
+            }
+            ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.closePath(); ctx.fillStyle = bgColor; ctx.shadowBlur = 6; ctx.shadowColor="rgba(0,0,0,0.2)"; ctx.fill();
+            
+            // Direction Indicator
+            ctx.beginPath(); 
+            ctx.moveTo(pts[5].x, pts[5].y); 
+            ctx.lineTo(pts[0].x, pts[0].y); 
+            ctx.lineTo(pts[1].x, pts[1].y); 
+            ctx.lineTo(pts[2].x, pts[2].y);
+            ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawLifeBubbles(ctx, yOffset, hp, maxHp) {
+            const bubbleRadius = 2.2 * scale; const gap = 1.2 * scale; const maxPerRow = 5;
+            const rows = Math.ceil(maxHp / maxPerRow);
+            ctx.save();
+            for(let r=0; r<rows; r++) {
+                let countInRow = (r < rows - 1) ? maxPerRow : (maxHp % maxPerRow || maxPerRow);
+                const startIndex = r * maxPerRow;
+                const startX = -((bubbleRadius * 2 * countInRow) + (gap * (countInRow - 1))) / 2 + bubbleRadius;
+                const rowY = yOffset + (r * (bubbleRadius * 2 + gap));
+                for (let i = 0; i < countInRow; i++) {
+                    const bubbleIndex = startIndex + i;
+                    ctx.beginPath();
+                    ctx.arc(startX + i * (bubbleRadius * 2 + gap), rowY, bubbleRadius, 0, Math.PI * 2);
+                    if (bubbleIndex < hp) { ctx.fillStyle = "#10b981"; ctx.fill(); ctx.strokeStyle = "#065f46"; } else { ctx.strokeStyle = "rgba(100,116,139, 0.3)"; }
+                    ctx.lineWidth = 0.8; ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+        function drawShieldmanShape(ctx, size, color) {
+            ctx.save();
+            const w = size * 0.4, h = size * 0.55; 
+            ctx.beginPath(); ctx.moveTo(0, -h/2); ctx.lineTo(w/2, -h/2); ctx.lineTo(w/2, h/4);
+            ctx.quadraticCurveTo(w/2, h/2, 0, h/2 + size*0.05); ctx.quadraticCurveTo(-w/2, h/2, -w/2, h/4); ctx.lineTo(-w/2, -h/2); ctx.closePath();
+            ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = "white"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-w/2.5, -h/4); ctx.lineTo(w/2.5, h/3); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(w/2.5, -h/4); ctx.lineTo(-w/2.5, h/3); ctx.stroke();
+            ctx.restore();
+        }
+        function drawBowShape(ctx, size, color, ap) {
+            ctx.save();
+            ctx.rotate(Math.PI / 2);
+            const w = size * 0.7, h = size * 0.8;
+            ctx.beginPath(); ctx.moveTo(w/3, -h/2); ctx.quadraticCurveTo(-w/2, 0, w/3, h/2);
+            ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(w/3, -h/2); ctx.lineTo(w/3, h/2); ctx.strokeStyle = "#475569"; ctx.lineWidth = 1; ctx.stroke();
+            ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2;
+            if (ap >= 1) { ctx.beginPath(); ctx.moveTo(-w/4, -h/8); ctx.lineTo(w/2, -h/8); ctx.stroke(); }
+            if (ap >= 2) { ctx.beginPath(); ctx.moveTo(-w/4, h/8); ctx.lineTo(w/2, h/8); ctx.stroke(); }
+            ctx.restore();
+        }
+        function drawPiece(ctx, p, center, size, rotation) {
+            ctx.save(); 
+            // Shadowing only for active team
+            const activeColor = (activeTeam === 'red') ? RCOL : GCOL;
+            if (p.color === activeColor && p.ap <= 0 && interactionState !== 'drag' && interactionState !== 'animating') {
+                ctx.globalAlpha = 0.5;
+            }
+            if (selectedPiece === p) { ctx.save(); ctx.beginPath(); ctx.arc(center.x, center.y, size * 0.85, 0, Math.PI * 2); ctx.strokeStyle = "rgba(99, 102, 241, 0.5)"; ctx.lineWidth = 3; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.restore(); }
+            
+            let drawX = center.x, drawY = center.y;
+            if (p.engagedWith && !activeCombat) {
+                if (p.isAggressor) {
+                    const tCnt = getHexCenter(p.engagedWith.c, p.engagedWith.r);
+                    const ang = Math.atan2(tCnt.y - drawY, tCnt.x - drawX), shift = size * 0.4; 
+                    drawX += Math.cos(ang) * shift; drawY += Math.sin(ang) * shift;
+                } else {
+                    const pulse = (Math.sin(Date.now() / 150) + 1) / 2;
+                    ctx.save(); ctx.beginPath(); ctx.arc(drawX, drawY, size * 0.8, 0, Math.PI * 2); ctx.strokeStyle = `rgba(239, 68, 68, ${0.1 + pulse * 0.35})`; ctx.lineWidth = 4 * scale; ctx.stroke(); ctx.restore();
+                }
+            }
+            if (activeCombat) {
+                const isStriker = (p === activeCombat.attacker && activeCombat.phase % 2 !== 0) || (p === activeCombat.defender && activeCombat.phase % 2 === 0);
+                if (isStriker) {
+                    const target = (p === activeCombat.attacker) ? activeCombat.defender : activeCombat.attacker;
+                    const tCnt = getHexCenter(target.c, target.r);
+                    const lungeMag = Math.sin(activeCombat.progress * Math.PI) * (size * 0.6);
+                    const ang = Math.atan2(tCnt.y - drawY, tCnt.x - drawX);
+                    drawX += Math.cos(ang) * lungeMag; drawY += Math.sin(ang) * lungeMag;
+                }
+            }
+
+            const bgColor = (p.color === RCOL) ? '#fecaca' : '#bbf7d0';
+            drawTokenBase(ctx, drawX, drawY, size * 0.75, p.color, rotation, bgColor);
+            
+            ctx.save(); ctx.translate(drawX, drawY); ctx.rotate(rotation + Math.PI/2); 
+            if (p.type === 'shieldman') drawShieldmanShape(ctx, size, p.color);
+            else if (p.type === 'archer') drawBowShape(ctx, size, p.color, p.ap);
+            else if (p.type === 'knight') { ctx.fillStyle = p.color; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font=`bold ${size*0.8}px Arial`; ctx.fillText("♞", 0, 0); }
+            else if (p.type === 'general') { ctx.fillStyle = p.color; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font=`bold ${size*0.75}px Arial`; ctx.fillText("♞", 0, -size*0.1); ctx.font=`bold ${size*0.35}px Arial`; ctx.fillText("★", 0, size*0.32); ctx.strokeStyle="#fbbf24"; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0, 0, size*0.48, 0, Math.PI*2); ctx.stroke(); }
+            ctx.restore(); 
+            
+            ctx.save(); ctx.translate(drawX, drawY); ctx.rotate(-Math.PI/2); drawLifeBubbles(ctx, size * 0.48, p.hp, p.maxHp); ctx.restore();
+            ctx.restore();
+        }
+
+        function drawArrowProjectile(ctx, sx, sy, tx, ty, progress, color) {
+            const dx = tx - sx, dy = ty - sy, curX = sx + dx * progress, curY = sy + dy * progress;
+            ctx.save(); ctx.translate(curX, curY); ctx.rotate(Math.atan2(dy, dx) + Math.PI/2); 
+            ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, -8); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(0, -18); ctx.lineTo(6, -4); ctx.fillStyle = color; ctx.fill();
+            ctx.restore();
+        }
+
+        // --- GAME LOGIC ---
+        function resolveCombatInstant(attacker, defender) {
+            const sPos = getHexCenter(attacker.c, attacker.r);
+            const tPos = getHexCenter(defender.c, defender.r);
+            const attackAngle = Math.atan2(sPos.y - tPos.y, sPos.x - tPos.x);
+            const isBackstab = Math.abs(normalizeAngle(attackAngle - defender.rotation)) > Math.PI / 2;
+            
+            // Damage from Attacker
+            let dmg = 0;
+            if (attacker.type !== 'archer') {
+                dmg = 1;
+                if (attacker.type === 'knight' || attacker.type === 'general') dmg = 2;
+                if (isBackstab) dmg += 1;
+            }
+            
+            defender.hp -= dmg;
+            if (defender.hp <= 0) {
+                if (attacker.isAggressor && attacker.type !== 'archer' && attacker.hp > 0) { attacker.c = defender.c; attacker.r = defender.r; }
+                return;
+            }
+            if (isBackstab) defender.rotation = snapRotation(attackAngle);
+            
+            // Damage from Defender (Retaliation - "Presumed Defending")
+            // Rules: Archer def damage is 0 unless defending (which happens here), then 1 (Phase 2)
+            // Other units std damage 1
+            let retDmg = 1;
+            if (defender.type === 'archer') retDmg = 1; // Archer defend action deals 1
+            
+            attacker.hp -= retDmg;
+        }
+
+        window.endTurn = () => {
+            const activeColor = (activeTeam === 'red') ? RCOL : GCOL;
+            const myUnits = pieces.filter(p => p.color === activeColor && p.engagedWith && !p.hasFought && p.hp > 0);
+            myUnits.forEach(p => {
+                const enemy = p.engagedWith;
+                if (enemy && enemy.hp > 0) {
+                    if (p.isAggressor) { p.isAggressor = false; enemy.isAggressor = true; }
+                    resolveCombatInstant(enemy, p);
+                    p.hasFought = true; enemy.hasFought = true;
+                }
+            });
+
+            const deadUnits = pieces.filter(p => p.hp <= 0);
+            if (deadUnits.length > 0) {
+                pieces.forEach(p => {
+                    if (p.hp > 0 && p.engagedWith && deadUnits.includes(p.engagedWith)) {
+                        if (p.isAggressor && p.engagedWith.hp <= 0 && p.type !== 'archer') { p.c = p.engagedWith.c; p.r = p.engagedWith.r; }
+                        p.engagedWith = null; p.isAggressor = false;
+                    }
+                });
+            }
+            pieces = pieces.filter(p => p.hp > 0);
+
+            activeTeam = (activeTeam === 'red') ? 'green' : 'red';
+            if (activeTeam === 'red') turnNumber++;
+            
+            const newActiveColor = (activeTeam === 'red') ? RCOL : GCOL;
+            pieces.forEach(p => {
+                p.hasFought = false;
+                if (p.color === newActiveColor) { p.ap = p.maxAp; p.freeTurns = 1; }
+            });
+
+            selectedPiece = null; draggedPiece = null; interactionState = 'idle'; manualPath = []; reachableHexes.clear(); closeMenu();
+            updateTurnUI(); draw();
+        };
+
+        window.resetGame = () => {
+            initGame(); closeMenu();
+            selectedPiece = null; draggedPiece = null; interactionState = 'idle'; manualPath = []; reachableHexes.clear();
+            activeProjectiles = []; activeCombat = null;
+            draw();
+        };
+
+        window.setSpawnTeam = (t) => {
+            spawnTeam = t;
+            document.getElementById('btn-team-red').style.border = t === 'red' ? '2px solid #0f172a' : 'none';
+            document.getElementById('btn-team-green').style.border = t === 'green' ? '2px solid #0f172a' : 'none';
+        };
+
+        window.togglePlacing = (type) => {
+            if (interactionState === 'placing' && placingType === type) { interactionState = 'idle'; placingType = null; }
+            else { interactionState = 'placing'; placingType = type; closeMenu(); selectedPiece = null; }
+            updateSpawnButtons();
+        };
+
+        window.toggleDeleting = () => {
+             if (interactionState === 'deleting') { interactionState = 'idle'; }
+             else { interactionState = 'deleting'; closeMenu(); selectedPiece = null; }
+             updateSpawnButtons();
+        };
+
+        function updateSpawnButtons() {
+            document.querySelectorAll('.spawn-btn').forEach(b => b.classList.remove('active'));
+            if (interactionState === 'placing') document.getElementById(`btn-spawn-${placingType}`).classList.add('active');
+            if (interactionState === 'deleting') document.getElementById('btn-mode-delete').classList.add('active');
+        }
+
+        function updateTurnUI() {
+            document.getElementById('turn-counter').innerText = turnNumber;
+            const ind = document.getElementById('active-team-indicator');
+            ind.className = `team-indicator team-${activeTeam}`; ind.innerText = `${activeTeam.toUpperCase()} TURN`;
+        }
+
+        function initGrid() {
+            grid.clear();
+            for (let r = 0; r < BOARD_ROWS; r++) {
+                const count = columnCounts[r], offset = Math.floor((BOARD_COLS - count) / 2);
+                for (let c = 0; c < BOARD_COLS; c++) {
+                    const isValid = c >= offset && c < (offset + count);
+                    grid.set(`${c},${r}`, { active: isValid, id: isValid ? (c + r * BOARD_COLS) : null });
+                }
+            }
+        }
+        function initGame() {
+            pieces = []; turnNumber = 1; activeTeam = 'red'; updateTurnUI();
+            const r = RCOL, g = GCOL;
+            pieces.push({ c: 0, r: 4, color: r, type: 'general', hp: 10, maxHp: 10, ap: 3, maxAp: 3, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 1, r: 2, color: r, type: 'knight', hp: 8, maxHp: 8, ap: 3, maxAp: 3, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 1, r: 6, color: r, type: 'knight', hp: 8, maxHp: 8, ap: 3, maxAp: 3, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 0, r: 3, color: r, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 1, r: 4, color: r, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 0, r: 5, color: r, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 1, r: 3, color: r, type: 'archer', hp: 5, maxHp: 5, ap: 2, maxAp: 2, rotation: 0, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 1, r: 5, color: r, type: 'archer', hp: 5, maxHp: 5, ap: 2, maxAp: 2, rotation: 0, freeTurns: 1, hasFought: false });
+            
+            pieces.push({ c: 10, r: 4, color: g, type: 'general', hp: 10, maxHp: 10, ap: 3, maxAp: 3, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 9, r: 2, color: g, type: 'knight', hp: 8, maxHp: 8, ap: 3, maxAp: 3, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 9, r: 6, color: g, type: 'knight', hp: 8, maxHp: 8, ap: 3, maxAp: 3, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 9, r: 3, color: g, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 9, r: 4, color: g, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 9, r: 5, color: g, type: 'shieldman', hp: 6, maxHp: 6, ap: 2, maxAp: 2, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 8, r: 3, color: g, type: 'archer', hp: 5, maxHp: 5, ap: 2, maxAp: 2, rotation: Math.PI, freeTurns: 1, hasFought: false });
+            pieces.push({ c: 8, r: 5, color: g, type: 'archer', hp: 5, maxHp: 5, ap: 2, maxAp: 2, rotation: Math.PI, freeTurns: 1, hasFought: false });
+        }
+        function calculateReachable(unit) {
+            if (unit.engagedWith) return new Map();
+            let reachable = new Map();
+            let queue = [{c: unit.c, r: unit.r, cost: 0, path: [{c: unit.c, r: unit.r}]}];
+            let visited = new Set([`${unit.c},${unit.r}`]);
+            while(queue.length > 0) {
+                queue.sort((a,b) => a.cost - b.cost);
+                let curr = queue.shift();
+                if (curr.cost < unit.ap) {
+                    const inZoC = isNearEnemy(curr.c, curr.r, unit.color);
+                    for (let n of getNeighbors(curr.c, curr.r)) {
+                        let key = `${n.c},${n.r}`;
+                        if (grid.has(key) && grid.get(key).active && !pieces.some(p => p.c === n.c && p.r === n.r)) {
+                            let stepCost = (inZoC && isNearEnemy(n.c, n.r, unit.color)) ? 2 : 1;
+                            let newCost = curr.cost + stepCost;
+                            if (newCost <= unit.ap) { 
+                                if (!visited.has(key) || (reachable.has(key) && reachable.get(key).cost > newCost)) {
+                                    visited.add(key);
+                                    let newPath = [...curr.path, {c: n.c, r: n.r}];
+                                    reachable.set(key, { cost: newCost, path: newPath });
+                                    queue.push({c: n.c, r: n.r, cost: newCost, path: newPath});
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            reachable.delete(`${unit.c},${unit.r}`);
+            return reachable;
+        }
+        function recalculatePathCost() {
+            if (!draggedPiece) return;
+            let cost = 0; let curr = {c: draggedPiece.c, r: draggedPiece.r};
+            for (let step of manualPath) {
+                const startZoC = isNearEnemy(curr.c, curr.r, draggedPiece.color);
+                const endZoC = isNearEnemy(step.c, step.r, draggedPiece.color);
+                cost += (startZoC && endZoC) ? 2 : 1;
+                curr = step;
+            }
+            manualPathCost = cost;
+        }
+        function startMeleeCombat(attacker, defender, isDefensiveBreak=false) {
+            interactionState = 'animating';
+            attacker.hasFought = true; defender.hasFought = true;
+            if (attacker.engagedWith && attacker.engagedWith !== defender) { attacker.engagedWith.engagedWith = null; attacker.engagedWith.isAggressor = false; }
+            if (defender.isAggressor && defender.engagedWith) { defender.engagedWith.engagedWith=null; defender.engagedWith.isAggressor=false; defender.isAggressor=false; defender.engagedWith=null; }
+            attacker.isAggressor=true; attacker.engagedWith=defender; defender.isAggressor=false; defender.engagedWith=attacker;
+            const sPos=getHexCenter(attacker.c, attacker.r), tPos=getHexCenter(defender.c, defender.r);
+            const attackAngle = Math.atan2(sPos.y - tPos.y, sPos.x - tPos.x);
+            const isBackstab = Math.abs(normalizeAngle(attackAngle - defender.rotation)) > Math.PI / 2; 
+            activeCombat = { attacker, defender, phase: 1, progress: 0, damageAppliedThisPhase: false, isDefensiveBreak, isBackstab };
+            animateCombat();
+        }
+        function animateCombat() {
+            if (!activeCombat) return;
+            activeCombat.progress += 0.08; 
+            if (activeCombat.progress >= 0.5 && !activeCombat.damageAppliedThisPhase) {
+                const striker = (activeCombat.phase % 2 !== 0) ? activeCombat.attacker : activeCombat.defender;
+                const victim = (activeCombat.phase % 2 !== 0) ? activeCombat.defender : activeCombat.attacker;
+                if (striker.hp > 0) {
+                    let dmg = 0;
+                    if (striker.type !== 'archer') {
+                        dmg = 1;
+                        if (striker.type === 'knight' || striker.type === 'general') dmg = (activeCombat.phase === 1) ? 2 : 1;
+                        if (activeCombat.isBackstab && activeCombat.phase === 1 && (activeCombat.phase % 2 !== 0)) dmg += 1;
+                    } else if (activeCombat.isDefensiveBreak && activeCombat.phase === 2) {
+                        dmg = 1; // Archer defends deals 1 in phase 2
+                    }
+                    if (dmg > 0) {
+                        victim.hp -= dmg;
+                        if (activeCombat.phase === 1 && activeCombat.isBackstab) {
+                            const sP = getHexCenter(activeCombat.attacker.c, activeCombat.attacker.r);
+                            activeCombat.defender.rotation = snapRotation(Math.atan2(sP.y - getHexCenter(activeCombat.defender.c, activeCombat.defender.r).y, sP.x - getHexCenter(activeCombat.defender.c, activeCombat.defender.r).x));
+                        }
+                    }
+                    activeCombat.damageAppliedThisPhase = true;
+                }
+            }
+            if (activeCombat.progress >= 1.0) {
+                activeCombat.progress = 0; activeCombat.phase++; activeCombat.damageAppliedThisPhase = false;
+                if (activeCombat.attacker.hp <= 0 || activeCombat.defender.hp <= 0 || activeCombat.phase > 4) {
+                    const a = activeCombat.attacker, d = activeCombat.defender;
+                    if (d.hp <= 0) {
+                        if (a.hp > 0 && a.type !== 'archer') { a.c = d.c; a.r = d.r; }
+                        pieces.forEach(p => { if (p.engagedWith === d) { p.engagedWith = null; p.isAggressor = false; } });
+                        d.engagedWith = null; 
+                    } else if (a.hp <= 0) {
+                        pieces.forEach(p => { if (p.engagedWith === a) { p.engagedWith = null; p.isAggressor = false; } });
+                        a.engagedWith = null;
+                    } else if (activeCombat.isDefensiveBreak || activeCombat.phase > 4) {
+                        if (activeCombat.isDefensiveBreak) {
+                            a.engagedWith = null; a.isAggressor = false; d.engagedWith = null; d.isAggressor = false;
+                        }
+                    }
+                    pieces = pieces.filter(p => p.hp > 0); 
+                    activeCombat = null; interactionState = 'idle'; draw(); return;
+                }
+            }
+            requestAnimationFrame(animateCombat);
+        }
+        function handleShoot(shooter, targetHex) {
+            const start = getHexCenter(shooter.c, shooter.r), end = getHexCenter(targetHex.c, targetHex.r);
+            shooter.ap -= 1; shooter.rotation = snapRotation(Math.atan2(end.y - start.y, end.x - start.x));
+            activeProjectiles.push({ sx: start.x, sy: start.y, tx: end.x, ty: end.y, progress: 0, color: shooter.color, targetC: targetHex.c, targetR: targetHex.r, shooterC: shooter.c, shooterR: shooter.r });
+            if (activeProjectiles.length === 1) animateProjectiles();
+        }
+        function animateProjectiles() {
+            if (activeProjectiles.length === 0) return;
+            activeProjectiles.forEach(p => { p.progress += 0.08; if (p.progress > 1.0) p.progress = 1.0; });
+            activeProjectiles.forEach(p => {
+                if (p.progress >= 1.0 && !p.hitProcessed) {
+                    p.hitProcessed = true;
+                    const target = pieces.find(piece => piece.c === p.targetC && piece.r === p.targetR);
+                    if (target) {
+                        const sPos = getHexCenter(p.shooterC, p.shooterR);
+                        const tPos = getHexCenter(target.c, target.r);
+                        const tAngle = Math.atan2(sPos.y - tPos.y, sPos.x - tPos.x);
+                        const tDiff = Math.abs(normalizeAngle(tAngle - target.rotation));
+                        let tDmg = (tDiff > Math.PI / 2) ? 2 : 1;
+                        if (tDiff > Math.PI / 2) target.rotation = snapRotation(tAngle);
+                        target.hp -= tDmg;
+                        const partner = target.engagedWith;
+                        if (partner) {
+                            const pPos = getHexCenter(partner.c, partner.r);
+                            const pAngle = Math.atan2(sPos.y - pPos.y, sPos.x - pPos.x);
+                            const pDiff = Math.abs(normalizeAngle(pAngle - partner.rotation));
+                            let pDmg = (pDiff > Math.PI / 2) ? 2 : 1;
+                            if (pDiff > Math.PI / 2 && !partner.isAggressor) partner.rotation = snapRotation(pAngle);
+                            partner.hp -= pDmg;
+                        }
+                        if (target.hp <= 0 && partner && partner.hp > 0 && partner.isAggressor) {
+                            partner.c = target.c; partner.r = target.r;
+                        }
+                    }
+                }
+            });
+            const deadUnits = pieces.filter(p => p.hp <= 0);
+            if (deadUnits.length > 0) {
+                pieces.forEach(p => {
+                    if (p.hp > 0 && p.engagedWith && deadUnits.includes(p.engagedWith)) { p.engagedWith = null; p.isAggressor = false; }
+                });
+            }
+            pieces = pieces.filter(p => p.hp > 0); 
+            activeProjectiles = activeProjectiles.filter(p => p.progress < 1.0);
+            draw(); 
+            if (activeProjectiles.length > 0) requestAnimationFrame(animateProjectiles);
+        }
+        
+        window.triggerAction = (act) => {
+            if (!selectedPiece) return;
+            if (act === 'move') { draggedPiece = selectedPiece; manualPath = []; manualPathCost = 0; reachableHexes = calculateReachable(draggedPiece); interactionState = 'drag'; closeMenu(); }
+            else if (act === 'shoot') { interactionState = 'aim_shoot'; closeMenu(); }
+            else if (act === 'defend') { const agg = selectedPiece.engagedWith; if (agg) startMeleeCombat(agg, selectedPiece, true); closeMenu(); }
+            else if (act === 'counter') { 
+                if (selectedPiece.type === 'archer') { closeMenu(); return; }
+                const agg = selectedPiece.engagedWith; 
+                if (agg) { selectedPiece.isAggressor=true; agg.isAggressor=false; startMeleeCombat(selectedPiece, agg, false); } 
+                closeMenu(); 
+            }
+            else if (act === 'rotateLeft' || act === 'rotateRight') {
+                const dir = act === 'rotateLeft' ? -1 : 1;
+                if (selectedPiece.freeTurns > 0) { selectedPiece.rotation = snapRotation(selectedPiece.rotation + (dir*Math.PI/3)); selectedPiece.freeTurns--; }
+                else if (selectedPiece.ap > 0) { selectedPiece.rotation = snapRotation(selectedPiece.rotation + (dir*Math.PI/3)); selectedPiece.ap--; }
+            }
+            draw();
+        };
+
+        function resize() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const sW = 350, hH = 100, aW = Math.max(200, canvas.width - sW), aH = Math.max(200, canvas.height - hH);
+            const rW = (BOARD_COLS + 0.5) * (Math.sqrt(3) * HEX_SIZE), rH = (BOARD_ROWS * 0.75 + 0.25) * (2 * HEX_SIZE);
+            scale = Math.min(aW / rH, aH / rW) * 0.95; 
+            if (!scale || scale < 0) scale = 1; 
+            bW = rW * scale; bH = rH * scale; draw();
+        }
+        window.addEventListener('resize', resize);
+        
+        canvas.onmousedown = (e) => {
+            const r = canvas.getBoundingClientRect(); 
+            const mx = e.clientX - r.left, my = e.clientY - r.top;
+            const hit = getHexAt(mx, my);
+            if (interactionState === 'placing' && hit) {
+                if (!pieces.some(p => p.c === hit.c && p.r === hit.r) && grid.get(`${hit.c},${hit.r}`).active) {
+                    const color = spawnTeam === 'red' ? RCOL : GCOL;
+                    let newP = { c: hit.c, r: hit.r, color: color, type: placingType, hp: 0, maxHp: 0, ap: 0, maxAp: 0, rotation: (spawnTeam === 'red' ? 0 : Math.PI), freeTurns: 1, hasFought: false };
+                    if (placingType === 'shieldman') { newP.hp=6; newP.maxHp=6; newP.ap=2; newP.maxAp=2; }
+                    else if (placingType === 'archer') { newP.hp=5; newP.maxHp=5; newP.ap=2; newP.maxAp=2; }
+                    else if (placingType === 'knight') { newP.hp=8; newP.maxHp=8; newP.ap=3; newP.maxAp=3; }
+                    else if (placingType === 'general') { newP.hp=10; newP.maxHp=10; newP.ap=3; newP.maxAp=3; }
+                    pieces.push(newP);
+                    draw();
+                }
+                return;
+            }
+            if (interactionState === 'deleting' && hit) { pieces = pieces.filter(p => p.c !== hit.c || p.r !== hit.r); draw(); return; }
+            dragStartPos = { x: e.clientX, y: e.clientY };
+            if (hit) {
+                const p = pieces.find(x => x.c === hit.c && x.r === hit.r);
+                if (p && (p.color === RCOL ? 'red' : 'green') === activeTeam) { selectedPiece = p; interactionState = 'potential_drag'; }
+                else { if (interactionState !== 'aim_shoot') { interactionState = 'idle'; selectedPiece = null; } closeMenu(); }
+            } else { if (interactionState !== 'aim_shoot') { interactionState = 'idle'; selectedPiece = null; } closeMenu(); }
+            draw();
+        };
+
+        canvas.onmousemove = (e) => {
+            const r = canvas.getBoundingClientRect(); mouseX = e.clientX - r.left; mouseY = e.clientY - r.top;
+            hoveredHex = getHexAt(mouseX, mouseY);
+            if (interactionState === 'potential_drag' && selectedPiece) {
+                if (Math.hypot(e.clientX - dragStartPos.x, e.clientY - dragStartPos.y) > 5) {
+                    if (selectedPiece.engagedWith) { interactionState = 'idle'; selectedPiece = null; draw(); return; }
+                    draggedPiece = selectedPiece; manualPath = []; reachableHexes = calculateReachable(draggedPiece); interactionState = 'drag'; closeMenu();
+                }
+            }
+            if (interactionState === 'drag' && hoveredHex && draggedPiece) {
+                const last = manualPath.length > 0 ? manualPath[manualPath.length-1] : {c: draggedPiece.c, r: draggedPiece.r};
+                const existingIdx = manualPath.findIndex(p => p.c === hoveredHex.c && p.r === hoveredHex.r);
+                if (existingIdx !== -1) { manualPath = manualPath.slice(0, existingIdx + 1); recalculatePathCost(); }
+                else if (hoveredHex.c === draggedPiece.c && hoveredHex.r === draggedPiece.r) { manualPath = []; manualPathCost = 0; }
+                else if (hoveredHex.c !== last.c || hoveredHex.r !== last.r) {
+                    const dist = (Math.abs(oddRToCube(last.c, last.r).q - oddRToCube(hoveredHex.c, hoveredHex.r).q) + Math.abs(oddRToCube(last.c, last.r).r - oddRToCube(hoveredHex.c, hoveredHex.r).r) + Math.abs(oddRToCube(last.c, last.r).s - oddRToCube(hoveredHex.c, hoveredHex.r).s))/2;
+                    if (dist === 1 && !pieces.some(p => p.c === hoveredHex.c && p.r === hoveredHex.r)) {
+                        const inZoC = isNearEnemy(last.c, last.r, draggedPiece.color);
+                        const stepCost = (inZoC && isNearEnemy(hoveredHex.c, hoveredHex.r, draggedPiece.color)) ? 2 : 1;
+                        if (manualPathCost + stepCost <= draggedPiece.ap) { manualPath.push({c: hoveredHex.c, r: hoveredHex.r}); manualPathCost += stepCost; }
+                    }
+                }
+            }
+            draw();
+        };
+        canvas.onmouseup = (e) => {
+            if (interactionState === 'potential_drag' && selectedPiece) { showMenu(e.clientX, e.clientY, selectedPiece); interactionState = 'idle'; }
+            else if (interactionState === 'drag' && draggedPiece) {
+                if (draggedPiece.engagedWith) { interactionState = 'idle'; draggedPiece = null; manualPath = []; reachableHexes.clear(); draw(); return; }
+                const target = hoveredHex ? pieces.find(p => p.c === hoveredHex.c && p.r === hoveredHex.r) : null;
+                const last = manualPath.length > 0 ? manualPath[manualPath.length-1] : {c: draggedPiece.c, r: draggedPiece.r};
+                let transitioning = false;
+                
+                if (target && target.color !== draggedPiece.color && draggedPiece.type !== 'archer') {
+                    let dist = (Math.abs(oddRToCube(last.c, last.r).q - oddRToCube(target.c, target.r).q) + Math.abs(oddRToCube(last.c, last.r).r - oddRToCube(target.c, target.r).r) + Math.abs(oddRToCube(last.c, last.r).s - oddRToCube(target.c, target.r).s))/2;
+                    
+                    if (dist > 1) {
+                        const neighbors = getNeighbors(target.c, target.r);
+                        for (let n of neighbors) {
+                            const key = `${n.c},${n.r}`;
+                            if (reachableHexes.has(key)) {
+                                draggedPiece.c = n.c; draggedPiece.r = n.r; draggedPiece.ap -= reachableHexes.get(key).cost; 
+                                last.c = n.c; last.r = n.r; dist = 1; break;
+                            }
+                        }
+                    }
+
+                    if (dist === 1) {
+                        if (manualPath.length > 0) { draggedPiece.c = last.c; draggedPiece.r = last.r; draggedPiece.ap -= manualPathCost; }
+                        const s = getHexCenter(last.c, last.r), t = getHexCenter(target.c, target.r);
+                        draggedPiece.rotation = snapRotation(Math.atan2(t.y - s.y, t.x - s.x));
+                        startMeleeCombat(draggedPiece, target); draggedPiece.ap = 0; transitioning = true;
+                    }
+                } else {
+                    let finalDest = null; let finalCost = 0; let prevHex = null;
+                    if (manualPath.length > 0) {
+                        finalDest = manualPath[manualPath.length-1]; finalCost = manualPathCost;
+                        prevHex = manualPath.length > 1 ? manualPath[manualPath.length-2] : {c: draggedPiece.c, r: draggedPiece.r};
+                    } else if (hoveredHex) {
+                        const key = `${hoveredHex.c},${hoveredHex.r}`;
+                        if (reachableHexes.has(key)) {
+                            const entry = reachableHexes.get(key);
+                            finalDest = {c: hoveredHex.c, r: hoveredHex.r}; finalCost = entry.cost;
+                            prevHex = entry.path.length >= 2 ? entry.path[entry.path.length-2] : {c: draggedPiece.c, r: draggedPiece.r};
+                        }
+                    }
+                    if (finalDest) {
+                        if (draggedPiece.engagedWith && !draggedPiece.isAggressor) {
+                            if (draggedPiece.c !== finalDest.c || draggedPiece.r !== finalDest.r) {
+                                const enemy = draggedPiece.engagedWith; draggedPiece.hp -= 1; enemy.c = draggedPiece.c; enemy.r = draggedPiece.r;
+                                enemy.engagedWith = null; enemy.isAggressor = false; draggedPiece.engagedWith = null; draggedPiece.isAggressor = false;
+                                pieces = pieces.filter(p => p.hp > 0);
+                            }
+                        }
+                        draggedPiece.rotation = snapRotation(Math.atan2(getHexCenter(finalDest.c, finalDest.r).y - getHexCenter(prevHex.c, prevHex.r).y, getHexCenter(finalDest.c, finalDest.r).x - getHexCenter(prevHex.c, prevHex.r).x));
+                        draggedPiece.c = finalDest.c; draggedPiece.r = finalDest.r; draggedPiece.ap -= finalCost; draggedPiece.freeTurns = 1;
+                        if (draggedPiece.engagedWith) { draggedPiece.engagedWith.engagedWith = null; draggedPiece.engagedWith = null; draggedPiece.isAggressor = false; }
+                    }
+                }
+                if (!transitioning) interactionState = 'idle';
+            } else if (interactionState === 'aim_shoot' && hoveredHex && selectedPiece) {
+                const dist = (Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).q - oddRToCube(hoveredHex.c, hoveredHex.r).q) + Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).r - oddRToCube(hoveredHex.c, hoveredHex.r).r) + Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).s - oddRToCube(hoveredHex.c, hoveredHex.r).s))/2;
+                if (dist <= 3 && selectedPiece.ap >= 1) handleShoot(selectedPiece, hoveredHex);
+                interactionState = 'idle'; selectedPiece = null;
+            } else { interactionState = 'idle'; }
+            draggedPiece = null; manualPath = []; manualPathCost = 0; reachableHexes.clear(); draw();
+        };
+
+        function showMenu(x, y, p) {
+            menuEl.style.display = 'flex'; menuEl.style.left = x + 'px'; menuEl.style.top = y + 'px';
+            if (p.type === 'shieldman' || p.type === 'knight' || p.type === 'general') { document.getElementById('btn-move-action').style.display = 'none'; }
+            else { document.getElementById('btn-move-action').style.display = (p.ap > 0) ? 'block' : 'none'; }
+            document.getElementById('btn-shoot-action').style.display = (p.type === 'archer' && p.ap >= 1 && !p.engagedWith) ? 'block' : 'none';
+            document.getElementById('btn-defend-action').style.display = (p.engagedWith && !p.isAggressor) ? 'block' : 'none';
+            document.getElementById('btn-counter-action').style.display = (p.engagedWith && !p.isAggressor && p.ap >= 1) ? 'block' : 'none';
+            if (p.type !== 'shieldman' && p.type !== 'knight' && p.type !== 'general') {
+                if (!p.engagedWith) { document.getElementById('btn-move-action').style.display='block'; }
+                else { document.getElementById('btn-move-action').style.display = (!p.isAggressor) ? 'block' : 'none'; }
+            }
+        }
+
+        function draw() {
+            ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save(); ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(Math.PI / 2); ctx.translate(-bW / 2, -bH / 2);
+            grid.forEach((v, k) => {
+                if (!v.active) return;
+                const [c, r] = k.split(',').map(Number), cnt = getHexCenter(c, r);
+                let col = "#efe6d5", str = "#94a3b8"; 
+                if (interactionState === 'drag' && reachableHexes.has(k)) { 
+                    if (selectedPiece && isNearEnemy(c, r, selectedPiece.color)) { col = "#fef9c3"; str = "#eab308"; } else { col = "#dcfce7"; str = "#4ade80"; }
+                }
+                if (interactionState === 'aim_shoot' && selectedPiece && selectedPiece.type === 'archer') {
+                    const dist = (Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).q - oddRToCube(c, r).q) + Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).r - oddRToCube(c, r).r) + Math.abs(oddRToCube(selectedPiece.c, selectedPiece.r).s - oddRToCube(c, r).s))/2;
+                    if (dist <= 3) { col = "#fef9c3"; str = "#eab308"; }
+                }
+                if (hoveredHex && hoveredHex.c === c && hoveredHex.r === r) {
+                    ctx.save(); ctx.shadowColor = "rgba(0, 0, 0, 0.2)"; ctx.shadowBlur = 10;
+                    if (interactionState === 'drag' && draggedPiece) {
+                        const target = pieces.find(p => p.c === c && p.r === r);
+                        if (target && target.color !== draggedPiece.color) {
+                            const last = manualPath.length > 0 ? manualPath[manualPath.length-1] : {c: draggedPiece.c, r: draggedPiece.r};
+                            const dist = (Math.abs(oddRToCube(last.c, last.r).q - oddRToCube(c, r).q) + Math.abs(oddRToCube(last.c, last.r).r - oddRToCube(c, r).r) + Math.abs(oddRToCube(last.c, last.r).s - oddRToCube(c, r).s))/2;
+                            if (dist === 1) { col = "#fee2e2"; str = "#ef4444"; } 
+                        }
+                    } else if (interactionState === 'placing') { col = "#e0e7ff"; str = "#6366f1"; }
+                    else if (interactionState === 'deleting') { col = "#fee2e2"; str = "#ef4444"; }
+                }
+                drawHexagon(ctx, cnt.x, cnt.y, HEX_SIZE * scale, col, str);
+                if (hoveredHex && hoveredHex.c === c && hoveredHex.r === r) { ctx.restore(); }
+            });
+            if (interactionState === 'drag' && draggedPiece && manualPath.length > 0) {
+                ctx.save(); ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(99, 102, 241, 0.8)"; ctx.lineWidth = 4;
+                const sPos = getHexCenter(draggedPiece.c, draggedPiece.r); ctx.moveTo(sPos.x, sPos.y);
+                manualPath.forEach(step => { const p = getHexCenter(step.c, step.r); ctx.lineTo(p.x, p.y); });
+                ctx.stroke(); ctx.restore();
+            }
+            pieces.forEach(p => { if (p !== draggedPiece) drawPiece(ctx, p, getHexCenter(p.c, p.r), HEX_SIZE * scale, p.rotation); });
+            if (interactionState === 'drag' && draggedPiece) {
+                const loc = getLocalCoordinates(mouseX, mouseY);
+                let ghostRot = draggedPiece.rotation;
+                if (hoveredHex) {
+                    const target = pieces.find(p => p.c === hoveredHex.c && p.r === hoveredHex.r);
+                    if (target && target.color !== draggedPiece.color) {
+                        const last = manualPath.length > 0 ? manualPath[manualPath.length-1] : {c: draggedPiece.c, r: draggedPiece.r};
+                        ghostRot = snapRotation(Math.atan2(getHexCenter(hoveredHex.c, hoveredHex.r).y - getHexCenter(last.c, last.r).y, getHexCenter(hoveredHex.c, hoveredHex.r).x - getHexCenter(last.c, last.r).x));
+                    } else if (manualPath.length > 0) {
+                        const lastStep = manualPath[manualPath.length-1], prevStep = manualPath.length > 1 ? manualPath[manualPath.length-2] : {c: draggedPiece.c, r: draggedPiece.r};
+                        ghostRot = snapRotation(Math.atan2(getHexCenter(lastStep.c, lastStep.r).y - getHexCenter(prevStep.c, prevStep.r).y, getHexCenter(lastStep.c, lastStep.r).x - getHexCenter(prevStep.c, prevStep.r).x));
+                    }
+                }
+                drawPiece(ctx, draggedPiece, loc, (HEX_SIZE * scale) * 1.1, ghostRot);
+            }
+            activeProjectiles.forEach(p => drawArrowProjectile(ctx, p.sx, p.sy, p.tx, p.ty, p.progress, p.color));
+            ctx.restore();
+        }
+
+        initGrid(); initGame(); resize();
+        (function loop() { draw(); requestAnimationFrame(loop); })();
+    </script>
+</body>
+</html>

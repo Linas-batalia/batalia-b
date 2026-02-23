@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batalia 3D</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; overflow: hidden; background: #0f172a; }
+        #canvas { display: block; }
+
+        /* Start Menu */
+        #startMenu {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+        }
+        #startMenu.hidden { display: none; }
+        .menu-box {
+            text-align: center; color: white;
+        }
+        .menu-box h1 {
+            font-size: 4rem; letter-spacing: 8px; margin-bottom: 10px;
+            background: linear-gradient(135deg, #f59e0b, #ef4444, #16a34a);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .menu-box .subtitle { color: #64748b; margin-bottom: 40px; letter-spacing: 3px; }
+        .menu-buttons { display: flex; gap: 15px; justify-content: center; margin-bottom: 20px; }
+        .menu-btn {
+            padding: 15px 30px; border: 2px solid #475569; background: transparent;
+            color: #94a3b8; border-radius: 10px; cursor: pointer; font-weight: bold;
+            font-size: 1rem; transition: all 0.2s;
+        }
+        .menu-btn:hover { border-color: #f59e0b; color: #f59e0b; }
+        .menu-btn.selected { border-color: #f59e0b; background: rgba(245,158,11,0.15); color: #f59e0b; }
+        .start-btn {
+            padding: 15px 50px; border: none; background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white; border-radius: 10px; cursor: pointer; font-weight: bold;
+            font-size: 1.1rem; margin-top: 20px; transition: all 0.2s;
+        }
+        .start-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(245,158,11,0.4); }
+
+        /* Sidebar */
+        #sidebar {
+            position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+            background: rgba(255,255,255,0.95); padding: 20px; border-radius: 12px;
+            text-align: center; min-width: 140px; z-index: 50;
+        }
+        #sidebar h4 { margin: 0; color: #64748b; font-size: 0.75rem; }
+        #turnNumber { font-size: 2.5rem; font-weight: 800; color: #0f172a; }
+        #teamIndicator {
+            padding: 8px; border-radius: 6px; font-weight: bold; margin: 10px 0;
+            text-transform: uppercase; font-size: 0.8rem;
+        }
+        #teamIndicator.red { background: #fee2e2; color: #ef4444; border: 2px solid #ef4444; }
+        #teamIndicator.green { background: #dcfce7; color: #16a34a; border: 2px solid #16a34a; }
+        .sidebar-btn {
+            width: 100%; padding: 10px; border: none; border-radius: 6px;
+            font-weight: bold; cursor: pointer; margin-top: 8px; transition: all 0.2s;
+        }
+        .btn-end { background: #f59e0b; color: white; }
+        .btn-end:hover { background: #d97706; }
+        .btn-restart { background: #ef4444; color: white; }
+        .btn-restart:hover { background: #dc2626; }
+        .btn-menu { background: #6366f1; color: white; }
+        .btn-menu:hover { background: #4f46e5; }
+
+        /* Unit Info Panel */
+        #unitInfo {
+            position: fixed; left: 20px; bottom: 20px;
+            background: rgba(255,255,255,0.95); padding: 15px 20px; border-radius: 10px;
+            display: none; min-width: 180px;
+        }
+        #unitInfo h3 { margin: 0 0 8px 0; text-transform: capitalize; color: #0f172a; }
+        #unitInfo .stat { display: flex; justify-content: space-between; font-size: 0.9rem; color: #475569; }
+
+        /* Victory Modal */
+        #victoryModal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; align-items: center;
+            justify-content: center; z-index: 200;
+        }
+        .victory-box {
+            background: white; padding: 40px 60px; border-radius: 16px; text-align: center;
+        }
+        .victory-box h2 { font-size: 2.5rem; margin: 0 0 10px 0; }
+        .victory-box.red h2 { color: #ef4444; }
+        .victory-box.green h2 { color: #16a34a; }
+        .victory-box p { color: #64748b; margin-bottom: 25px; }
+        .victory-btn {
+            padding: 12px 25px; border: none; border-radius: 8px; font-weight: bold;
+            cursor: pointer; margin: 0 5px; transition: all 0.2s;
+        }
+        .victory-btn:hover { transform: scale(1.05); }
+        .btn-again { background: #6366f1; color: white; }
+        .btn-tomenu { background: #475569; color: white; }
+
+        /* Action Buttons */
+        #actionMenu {
+            position: fixed; display: none; gap: 8px; background: white;
+            padding: 10px; border-radius: 10px; box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+            z-index: 60; transform: translate(-50%, -120%);
+        }
+        .action-btn {
+            padding: 8px 14px; border: none; border-radius: 6px; font-weight: bold;
+            cursor: pointer; font-size: 0.85rem; transition: all 0.15s;
+        }
+        .action-btn:hover { transform: translateY(-2px); }
+        .act-move { background: #4ade80; color: #064e3b; }
+        .act-shoot { background: #f87171; color: #7f1d1d; }
+        .act-defend { background: #6366f1; color: white; }
+        .act-counter { background: #f59e0b; color: white; }
+        .act-rotate { background: #e2e8f0; color: #475569; }
+
+        /* Hints */
+        #hints {
+            position: fixed; bottom: 20px; right: 20px; color: rgba(255,255,255,0.4);
+            font-size: 0.75rem; text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <!-- Start Menu -->
+    <div id="startMenu">
+        <div class="menu-box">
+            <h1>BATALIA</h1>
+            <p class="subtitle">3D Tactical Hex Warfare</p>
+            <div class="menu-buttons">
+                <button class="menu-btn selected" data-mode="pvp">PvP</button>
+                <button class="menu-btn" data-mode="ai">vs AI</button>
+            </div>
+            <button class="start-btn" onclick="Game.start()">Start Game</button>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+        <h4>ROUND</h4>
+        <div id="turnNumber">1</div>
+        <div id="teamIndicator" class="red">RED TURN</div>
+        <button class="sidebar-btn btn-end" onclick="Game.endTurn()">End Turn</button>
+        <button class="sidebar-btn btn-restart" onclick="Game.restart()">Restart</button>
+        <button class="sidebar-btn btn-menu" onclick="Game.toMenu()">Menu</button>
+    </div>
+
+    <!-- Unit Info -->
+    <div id="unitInfo">
+        <h3 id="infoName">Unit</h3>
+        <div class="stat"><span>HP:</span><span id="infoHP">0/0</span></div>
+        <div class="stat"><span>AP:</span><span id="infoAP">0/0</span></div>
+    </div>
+
+    <!-- Action Menu -->
+    <div id="actionMenu">
+        <button class="action-btn act-move" data-action="move">Move</button>
+        <button class="action-btn act-shoot" data-action="shoot">Shoot</button>
+        <button class="action-btn act-defend" data-action="defend">Defend</button>
+        <button class="action-btn act-counter" data-action="counter">Counter</button>
+        <button class="action-btn act-rotate" data-action="rotateL">↺</button>
+        <button class="action-btn act-rotate" data-action="rotateR">↻</button>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victoryModal">
+        <div class="victory-box" id="victoryBox">
+            <h2 id="victoryTitle">Victory!</h2>
+            <p id="victoryMsg">The battle is over.</p>
+            <button class="victory-btn btn-again" onclick="Game.restart()">Play Again</button>
+            <button class="victory-btn btn-tomenu" onclick="Game.toMenu()">Menu</button>
+        </div>
+    </div>
+
+    <!-- Hints -->
+    <div id="hints">
+        Drag: Move units | Right-drag: Rotate camera | Scroll: Zoom
+    </div>
+
+<script>
+// ============================================================================
+// CONFIGURATION
+// ============================================================================
+const CONFIG = {
+    // Board
+    BOARD_ROWS: 9,
+    BOARD_COLS: 11,
+    HEX_SIZE: 1,
+    COLUMN_COUNTS: [7, 8, 9, 10, 11, 10, 9, 8, 7],
+
+    // Colors
+    RED: 0xef4444,
+    GREEN: 0x16a34a,
+    RED_BASE: 0xfecaca,
+    GREEN_BASE: 0xbbf7d0,
+    RED_HEX: '#ef4444',
+    GREEN_HEX: '#16a34a',
+    HEX_DEFAULT: 0xd4c4a8,
+    HEX_REACHABLE: 0xbbf7d0,
+    HEX_DANGER: 0xfef9c3,
+    HEX_HOVER: 0xe0e7ff,
+    HEX_ATTACK: 0xfecaca,
+
+    // Unit stats
+    UNITS: {
+        general:   { hp: 10, ap: 3, dmg: 2 },
+        knight:    { hp: 8,  ap: 3, dmg: 2 },
+        shieldman: { hp: 6,  ap: 2, dmg: 1 },
+        archer:    { hp: 5,  ap: 2, dmg: 1, range: 3 }
+    }
+};
+
+// ============================================================================
+// HEX UTILITIES
+// ============================================================================
+const Hex = {
+    // Convert odd-r offset to cube coordinates
+    toCube(c, r) {
+        const q = c - (r - (r & 1)) / 2;
+        return { q, r, s: -q - r };
+    },
+
+    // Distance between two hexes
+    distance(c1, r1, c2, r2) {
+        const a = this.toCube(c1, r1);
+        const b = this.toCube(c2, r2);
+        return (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.s - b.s)) / 2;
+    },
+
+    // Get 6 neighbor coordinates
+    neighbors(c, r) {
+        const offsets = (r % 2)
+            ? [[1,0], [1,-1], [0,-1], [-1,0], [0,1], [1,1]]
+            : [[1,0], [0,-1], [-1,-1], [-1,0], [-1,1], [0,1]];
+        return offsets.map(([dc, dr]) => ({ c: c + dc, r: r + dr }));
+    },
+
+    // Get world position from hex coordinates
+    toWorld(c, r) {
+        const w = Math.sqrt(3) * CONFIG.HEX_SIZE;
+        const h = 2 * CONFIG.HEX_SIZE;
+        return {
+            x: (c * w + (r % 2 ? w / 2 : 0)) - (5 * w),
+            z: (r * h * 0.75) - (4 * h * 0.75)
+        };
+    },
+
+    // Snap angle to 60-degree increments
+    snapAngle(angle) {
+        const step = Math.PI / 3;
+        return Math.round(angle / step) * step;
+    },
+
+    // Normalize angle to [-PI, PI]
+    normalizeAngle(a) {
+        while (a <= -Math.PI) a += Math.PI * 2;
+        while (a > Math.PI) a -= Math.PI * 2;
+        return a;
+    }
+};
+
+// ============================================================================
+// GAME STATE
+// ============================================================================
+const State = {
+    mode: 'pvp',        // 'pvp' or 'ai'
+    turn: 1,
+    activeTeam: 'red',  // 'red' or 'green'
+    units: [],
+    grid: new Map(),
+
+    // Interaction
+    phase: 'idle',      // 'idle', 'selected', 'moving', 'aiming', 'animating'
+    selectedUnit: null,
+    reachableHexes: new Map(),
+
+    // Drag
+    isDragging: false,
+    dragUnit: null,
+    dragTarget: null,
+
+    // Animation
+    animation: null,
+
+    reset() {
+        this.turn = 1;
+        this.activeTeam = 'red';
+        this.units = [];
+        this.phase = 'idle';
+        this.selectedUnit = null;
+        this.reachableHexes.clear();
+        this.isDragging = false;
+        this.dragUnit = null;
+        this.dragTarget = null;
+        this.animation = null;
+    }
+};
+
+// ============================================================================
+// THREE.JS RENDERER
+// ============================================================================
+const Renderer = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    raycaster: null,
+    mouse: new THREE.Vector2(),
+
+    // Meshes
+    hexMeshes: new Map(),
+    unitMeshes: new Map(),
+    selectionRing: null,
+    dragGhost: null,
+    pathArrows: [],  // Array of arrow segments for path visualization
+
+    // Camera control
+    camAngle: 0,
+    camHeight: 18,
+    camDist: 12,
+    camDragging: false,
+    camPrevMouse: { x: 0, y: 0 },
+
+    init() {
+        // Scene
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x1e293b);
+
+        // Camera
+        this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        this.updateCamera();
+
+        // Renderer
+        this.renderer = new THREE.WebGLRenderer({ antialias: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.domElement.id = 'canvas';
+        document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
+
+        // Lights
+        this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 50;
+        dirLight.shadow.camera.left = -15;
+        dirLight.shadow.camera.right = 15;
+        dirLight.shadow.camera.top = 15;
+        dirLight.shadow.camera.bottom = -15;
+        this.scene.add(dirLight);
+
+        // Ground
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(50, 50),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.5;
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // Raycaster
+        this.raycaster = new THREE.Raycaster();
+
+        // Selection ring
+        const ringGeo = new THREE.RingGeometry(0.85, 0.95, 6);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, side: THREE.DoubleSide });
+        this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
+        this.selectionRing.rotation.x = -Math.PI / 2;
+        this.selectionRing.rotation.z = Math.PI / 6;
+        this.selectionRing.visible = false;
+        this.scene.add(this.selectionRing);
+
+        // Path arrows pool (pre-create some arrows for reuse)
+        this.pathArrows = [];
+        for (let i = 0; i < 10; i++) {
+            const arrow = this.createArrow();
+            this.scene.add(arrow);
+            this.pathArrows.push(arrow);
+        }
+
+        // Events
+        window.addEventListener('resize', () => this.onResize());
+        this.renderer.domElement.addEventListener('mousemove', (e) => Input.onMouseMove(e));
+        this.renderer.domElement.addEventListener('mousedown', (e) => Input.onMouseDown(e));
+        window.addEventListener('mouseup', (e) => Input.onMouseUp(e));
+        this.renderer.domElement.addEventListener('wheel', (e) => this.onWheel(e));
+        this.renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    },
+
+    createArrow() {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9 });
+
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), mat);
+        shaft.rotation.z = Math.PI / 2;
+        shaft.position.x = 0.5;
+        group.add(shaft);
+
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.35, 8), mat);
+        head.rotation.z = -Math.PI / 2;
+        head.position.x = 1.15;
+        group.add(head);
+
+        group.position.y = 0.4;
+        group.visible = false;
+        return group;
+    },
+
+    updateCamera() {
+        this.camera.position.x = Math.sin(this.camAngle) * this.camDist;
+        this.camera.position.z = Math.cos(this.camAngle) * this.camDist;
+        this.camera.position.y = this.camHeight;
+        this.camera.lookAt(0, 0, 0);
+    },
+
+    onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+    },
+
+    onWheel(e) {
+        this.camDist = Math.max(8, Math.min(25, this.camDist + e.deltaY * 0.01));
+        this.updateCamera();
+    },
+
+    // Create hex geometry (pointy-top)
+    createHexGeometry(size) {
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 6; i++) {
+            const angle = (i * 60 + 30) * Math.PI / 180;
+            const x = size * Math.cos(angle);
+            const y = size * Math.sin(angle);
+            if (i === 0) shape.moveTo(x, y);
+            else shape.lineTo(x, y);
+        }
+        shape.closePath();
+        return new THREE.ExtrudeGeometry(shape, {
+            depth: 0.15, bevelEnabled: true,
+            bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2
+        });
+    },
+
+    // Build the hex grid
+    buildGrid() {
+        this.hexMeshes.forEach(m => this.scene.remove(m));
+        this.hexMeshes.clear();
+        State.grid.clear();
+
+        const hexGeo = this.createHexGeometry(CONFIG.HEX_SIZE * 0.95);
+
+        for (let r = 0; r < CONFIG.BOARD_ROWS; r++) {
+            const count = CONFIG.COLUMN_COUNTS[r];
+            const offset = Math.floor((CONFIG.BOARD_COLS - count) / 2);
+
+            for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
+                const valid = c >= offset && c < offset + count;
+                State.grid.set(`${c},${r}`, { valid });
+
+                if (valid) {
+                    const pos = Hex.toWorld(c, r);
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: CONFIG.HEX_DEFAULT, roughness: 0.8, metalness: 0.1
+                    });
+                    const mesh = new THREE.Mesh(hexGeo, mat);
+                    mesh.rotation.x = -Math.PI / 2;
+                    mesh.position.set(pos.x, 0, pos.z);
+                    mesh.receiveShadow = true;
+                    mesh.userData = { type: 'hex', c, r };
+                    this.scene.add(mesh);
+                    this.hexMeshes.set(`${c},${r}`, mesh);
+                }
+            }
+        }
+    },
+
+    // Create a unit mesh
+    createUnitMesh(unit) {
+        const outer = new THREE.Group();  // Doesn't rotate (base)
+        const inner = new THREE.Group();  // Rotates (model + direction)
+
+        const color = unit.team === 'red' ? CONFIG.RED : CONFIG.GREEN;
+        const baseColor = unit.team === 'red' ? CONFIG.RED_BASE : CONFIG.GREEN_BASE;
+
+        // Base hexagon (non-rotating)
+        const baseShape = new THREE.Shape();
+        const baseRadius = 0.65;
+        for (let i = 0; i < 6; i++) {
+            const angle = (i * 60 + 30) * Math.PI / 180;
+            const x = baseRadius * Math.cos(angle);
+            const y = baseRadius * Math.sin(angle);
+            if (i === 0) baseShape.moveTo(x, y);
+            else baseShape.lineTo(x, y);
+        }
+        baseShape.closePath();
+
+        const baseGeo = new THREE.ExtrudeGeometry(baseShape, {
+            depth: 0.25, bevelEnabled: true,
+            bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: 2
+        });
+        const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.5 });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.rotation.x = -Math.PI / 2;
+        base.position.y = 0.05;
+        base.castShadow = true;
+        outer.add(base);
+
+        // Direction indicator (3 front edges) - rotating
+        const edgeMat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.2 });
+        const vertices = [];
+        for (let i = 0; i < 6; i++) {
+            const angle = (i * 60 + 30) * Math.PI / 180;
+            vertices.push({
+                x: baseRadius * Math.cos(angle),
+                z: -baseRadius * Math.sin(angle)
+            });
+        }
+
+        const frontEdges = [
+            { from: 5, to: 0 },
+            { from: 4, to: 5 },
+            { from: 0, to: 1 }
+        ];
+
+        frontEdges.forEach(({ from, to }) => {
+            const v1 = vertices[from], v2 = vertices[to];
+            const midX = (v1.x + v2.x) / 2;
+            const midZ = (v1.z + v2.z) / 2;
+            const len = Math.hypot(v2.x - v1.x, v2.z - v1.z);
+            const ang = Math.atan2(v2.z - v1.z, v2.x - v1.x);
+
+            const edgeGeo = new THREE.BoxGeometry(len * 0.9, 0.12, 0.12);
+            const edge = new THREE.Mesh(edgeGeo, edgeMat);
+            edge.position.set(midX, 0.32, midZ);
+            edge.rotation.y = -ang;
+            edge.castShadow = true;
+            inner.add(edge);
+        });
+
+        // Unit model (rotating)
+        const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 });
+        let height = 0.8;
+
+        if (unit.type === 'shieldman') {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.5, 8), bodyMat);
+            body.position.y = 0.55;
+            body.castShadow = true;
+            inner.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), bodyMat);
+            head.position.y = 0.9;
+            head.castShadow = true;
+            inner.add(head);
+
+            const shield = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.4), bodyMat);
+            shield.position.set(0.25, 0.6, 0);
+            shield.castShadow = true;
+            inner.add(shield);
+            height = 1.1;
+
+        } else if (unit.type === 'archer') {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.45, 8), bodyMat);
+            body.position.y = 0.52;
+            body.castShadow = true;
+            inner.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), bodyMat);
+            head.position.y = 0.85;
+            head.castShadow = true;
+            inner.add(head);
+
+            const bowMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.6 });
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 12, Math.PI), bowMat);
+            bow.position.set(0.2, 0.6, 0);
+            bow.rotation.y = Math.PI / 2;
+            bow.rotation.x = Math.PI / 2;
+            bow.castShadow = true;
+            inner.add(bow);
+            height = 1.0;
+
+        } else if (unit.type === 'knight') {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.6, 8), bodyMat);
+            body.position.y = 0.6;
+            body.castShadow = true;
+            inner.add(body);
+
+            const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bodyMat);
+            helmet.position.y = 1.0;
+            helmet.castShadow = true;
+            inner.add(helmet);
+
+            const swordMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.2, metalness: 0.8 });
+            const sword = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.06), swordMat);
+            sword.position.set(0.35, 0.6, 0);
+            sword.castShadow = true;
+            inner.add(sword);
+            height = 1.25;
+
+        } else if (unit.type === 'general') {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.7, 8), bodyMat);
+            body.position.y = 0.65;
+            body.castShadow = true;
+            inner.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), bodyMat);
+            head.position.y = 1.1;
+            head.castShadow = true;
+            inner.add(head);
+
+            const crownMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.8 });
+            const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 8), crownMat);
+            crownBase.position.y = 1.28;
+            crownBase.castShadow = true;
+            inner.add(crownBase);
+
+            for (let i = 0; i < 5; i++) {
+                const point = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 4), crownMat);
+                const a = (i / 5) * Math.PI * 2;
+                point.position.set(Math.cos(a) * 0.1, 1.37, Math.sin(a) * 0.1);
+                inner.add(point);
+            }
+            height = 1.5;
+        }
+
+        outer.add(inner);
+        outer.userData = { type: 'unit', unit, inner };
+
+        // HP bar (dashed)
+        const hpGroup = new THREE.Group();
+        const maxHp = unit.maxHp;
+        const dashW = 0.07, dashGap = 0.02;
+        const totalW = maxHp * dashW + (maxHp - 1) * dashGap;
+        const startX = -totalW / 2 + dashW / 2;
+
+        for (let i = 0; i < maxHp; i++) {
+            const dashGeo = new THREE.PlaneGeometry(dashW, 0.08);
+            const dashMat = new THREE.MeshBasicMaterial({
+                color: i < unit.hp ? 0x10b981 : 0x333333,
+                side: THREE.DoubleSide
+            });
+            const dash = new THREE.Mesh(dashGeo, dashMat);
+            dash.position.x = startX + i * (dashW + dashGap);
+            hpGroup.add(dash);
+        }
+        hpGroup.position.y = height + 0.2;
+        outer.add(hpGroup);
+        outer.userData.hpBar = hpGroup;
+
+        return outer;
+    },
+
+    // Build all unit meshes
+    buildUnits() {
+        this.unitMeshes.forEach(m => this.scene.remove(m));
+        this.unitMeshes.clear();
+
+        State.units.forEach(unit => {
+            const mesh = this.createUnitMesh(unit);
+            const pos = Hex.toWorld(unit.c, unit.r);
+            mesh.position.set(pos.x, 0.2, pos.z);
+            mesh.userData.inner.rotation.y = unit.rotation;
+            this.scene.add(mesh);
+            this.unitMeshes.set(unit, mesh);
+        });
+    },
+
+    // Update a single unit mesh
+    updateUnit(unit) {
+        const mesh = this.unitMeshes.get(unit);
+        if (!mesh) return;
+
+        const pos = Hex.toWorld(unit.c, unit.r);
+        mesh.position.set(pos.x, 0.2, pos.z);
+        mesh.userData.inner.rotation.y = unit.rotation;
+
+        // Update HP bar
+        const hpBar = mesh.userData.hpBar;
+        if (hpBar) {
+            hpBar.children.forEach((dash, i) => {
+                dash.material.color.setHex(i < unit.hp ? 0x10b981 : 0x333333);
+            });
+            hpBar.lookAt(this.camera.position);
+        }
+
+        // Opacity for exhausted units
+        const isActive = unit.team === State.activeTeam;
+        const exhausted = isActive && unit.ap <= 0;
+        mesh.traverse(child => {
+            if (child.material && child.parent !== hpBar) {
+                child.material.transparent = true;
+                child.material.opacity = exhausted ? 0.5 : 1;
+            }
+        });
+    },
+
+    // Update all unit meshes
+    updateAllUnits() {
+        State.units.forEach(unit => this.updateUnit(unit));
+    },
+
+    // Update hex colors
+    updateHexColors() {
+        this.hexMeshes.forEach((mesh, key) => {
+            const [c, r] = key.split(',').map(Number);
+            let color = CONFIG.HEX_DEFAULT;
+
+            if (State.phase === 'moving' || State.isDragging) {
+                if (State.reachableHexes.has(key)) {
+                    const hasEnemy = State.units.some(u => u.c === c && u.r === r && u.team !== State.dragUnit?.team);
+                    color = hasEnemy ? CONFIG.HEX_ATTACK : CONFIG.HEX_REACHABLE;
+                }
+            }
+
+            if (State.phase === 'aiming' && State.selectedUnit) {
+                const dist = Hex.distance(State.selectedUnit.c, State.selectedUnit.r, c, r);
+                if (dist <= 3 && dist > 0) color = CONFIG.HEX_DANGER;
+            }
+
+            // Hover highlight
+            if (Input.hoveredHex && Input.hoveredHex.c === c && Input.hoveredHex.r === r) {
+                if (State.isDragging && State.dragTarget) {
+                    const enemy = State.units.find(u => u.c === c && u.r === r && u.team !== State.dragUnit?.team);
+                    color = enemy ? CONFIG.HEX_ATTACK : CONFIG.HEX_HOVER;
+                } else {
+                    color = CONFIG.HEX_HOVER;
+                }
+            }
+
+            mesh.material.color.setHex(color);
+        });
+
+        // Selection ring
+        if (State.selectedUnit && !State.isDragging) {
+            const pos = Hex.toWorld(State.selectedUnit.c, State.selectedUnit.r);
+            this.selectionRing.position.set(pos.x, 0.25, pos.z);
+            this.selectionRing.visible = true;
+        } else {
+            this.selectionRing.visible = false;
+        }
+    },
+
+    // Get hex under screen position
+    getHexAt(screenX, screenY) {
+        this.mouse.x = (screenX / window.innerWidth) * 2 - 1;
+        this.mouse.y = -(screenY / window.innerHeight) * 2 + 1;
+        this.raycaster.setFromCamera(this.mouse, this.camera);
+
+        const intersects = this.raycaster.intersectObjects(this.scene.children, true);
+        for (const hit of intersects) {
+            let obj = hit.object;
+            while (obj.parent && !obj.userData.type) obj = obj.parent;
+
+            if (obj.userData.type === 'hex') {
+                return { c: obj.userData.c, r: obj.userData.r };
+            }
+            if (obj.userData.type === 'unit') {
+                const u = obj.userData.unit;
+                return { c: u.c, r: u.r };
+            }
+        }
+        return null;
+    },
+
+    // Show/hide drag ghost
+    showDragGhost(unit, targetC, targetR, rotation) {
+        if (!this.dragGhost) {
+            this.dragGhost = this.createUnitMesh(unit);
+            this.dragGhost.traverse(child => {
+                if (child.material) {
+                    child.material = child.material.clone();
+                    child.material.transparent = true;
+                    child.material.opacity = 0.7;
+                }
+            });
+            this.scene.add(this.dragGhost);
+        }
+
+        const pos = Hex.toWorld(targetC, targetR);
+        this.dragGhost.position.set(pos.x, 0.5, pos.z);
+        this.dragGhost.userData.inner.rotation.y = rotation;
+        this.dragGhost.visible = true;
+    },
+
+    hideDragGhost() {
+        if (this.dragGhost) {
+            this.scene.remove(this.dragGhost);
+            this.dragGhost = null;
+        }
+    },
+
+    // Show path arrows segment by segment
+    showPathArrows(path) {
+        // Hide all arrows first
+        this.pathArrows.forEach(a => a.visible = false);
+
+        if (!path || path.length < 2) return;
+
+        // Draw arrow for each segment
+        for (let i = 0; i < path.length - 1 && i < this.pathArrows.length; i++) {
+            const from = Hex.toWorld(path[i].c, path[i].r);
+            const to = Hex.toWorld(path[i + 1].c, path[i + 1].r);
+            const dist = Math.hypot(to.x - from.x, to.z - from.z);
+            const angle = Math.atan2(to.z - from.z, to.x - from.x);
+
+            const arrow = this.pathArrows[i];
+            arrow.position.set(from.x, 0.4, from.z);
+            arrow.rotation.y = -angle;
+            arrow.scale.x = dist / 1.5;
+            arrow.visible = true;
+        }
+    },
+
+    hidePathArrows() {
+        this.pathArrows.forEach(a => a.visible = false);
+    },
+
+    // Remove unit mesh
+    removeUnit(unit) {
+        const mesh = this.unitMeshes.get(unit);
+        if (mesh) {
+            this.scene.remove(mesh);
+            this.unitMeshes.delete(unit);
+        }
+    },
+
+    // Render loop
+    render() {
+        // Update HP bars to face camera
+        this.unitMeshes.forEach((mesh) => {
+            const hpBar = mesh.userData.hpBar;
+            if (hpBar) hpBar.lookAt(this.camera.position);
+        });
+
+        this.renderer.render(this.scene, this.camera);
+        requestAnimationFrame(() => this.render());
+    }
+};
+
+// ============================================================================
+// INPUT HANDLER
+// ============================================================================
+const Input = {
+    hoveredHex: null,
+    hoveredUnit: null,
+    mouseDownPos: { x: 0, y: 0 },
+
+    onMouseMove(e) {
+        // Camera rotation
+        if (Renderer.camDragging) {
+            const dx = e.clientX - Renderer.camPrevMouse.x;
+            const dy = e.clientY - Renderer.camPrevMouse.y;
+            Renderer.camAngle += dx * 0.01;
+            Renderer.camHeight = Math.max(5, Math.min(30, Renderer.camHeight - dy * 0.05));
+            Renderer.camPrevMouse = { x: e.clientX, y: e.clientY };
+            Renderer.updateCamera();
+            return;
+        }
+
+        // Update hovered hex/unit
+        const hex = Renderer.getHexAt(e.clientX, e.clientY);
+        this.hoveredHex = hex;
+        this.hoveredUnit = hex ? State.units.find(u => u.c === hex.c && u.r === hex.r) : null;
+
+        // Drag handling
+        if (State.isDragging && State.dragUnit) {
+            const dragDist = Math.hypot(e.clientX - this.mouseDownPos.x, e.clientY - this.mouseDownPos.y);
+
+            if (dragDist > 10 && State.phase !== 'moving') {
+                State.phase = 'moving';
+                State.reachableHexes = Logic.calculateReachable(State.dragUnit);
+                UI.hideActionMenu();
+            }
+
+            if (State.phase === 'moving' && hex) {
+                this.updateDragVisuals(hex);
+            }
+        }
+
+        // Unit info
+        if (this.hoveredUnit && !State.isDragging) {
+            UI.showUnitInfo(this.hoveredUnit);
+        } else {
+            UI.hideUnitInfo();
+        }
+
+        Renderer.updateHexColors();
+    },
+
+    updateDragVisuals(hex) {
+        const unit = State.dragUnit;
+        const key = `${hex.c},${hex.r}`;
+        const reachData = State.reachableHexes.get(key);
+        const isReachable = !!reachData;
+        const enemy = State.units.find(u => u.c === hex.c && u.r === hex.r && u.team !== unit.team);
+        const isSameHex = hex.c === unit.c && hex.r === unit.r;
+
+        // Find attack position if targeting enemy
+        let attackFrom = null;
+        let attackPath = null;
+        if (enemy && unit.type !== 'archer') {
+            const neighbors = Hex.neighbors(hex.c, hex.r);
+            for (const n of neighbors) {
+                const nKey = `${n.c},${n.r}`;
+                if (n.c === unit.c && n.r === unit.r) {
+                    attackFrom = n;
+                    attackPath = [{ c: unit.c, r: unit.r }];
+                    break;
+                }
+                const nData = State.reachableHexes.get(nKey);
+                if (nData) {
+                    attackFrom = n;
+                    attackPath = nData.path;
+                    break;
+                }
+            }
+        }
+
+        const canMove = isReachable && !isSameHex;
+        const canAttack = enemy && attackFrom && unit.type !== 'archer';
+
+        if (canMove || canAttack) {
+            const destHex = canAttack ? attackFrom : hex;
+            const path = canAttack ? attackPath : reachData.path;
+
+            // Calculate facing direction from LAST segment of path
+            let rotation;
+            if (canAttack) {
+                // Face the enemy
+                const destPos = Hex.toWorld(destHex.c, destHex.r);
+                const enemyPos = Hex.toWorld(hex.c, hex.r);
+                rotation = Hex.snapAngle(Math.atan2(enemyPos.z - destPos.z, enemyPos.x - destPos.x));
+            } else if (path && path.length >= 2) {
+                // Use last segment direction
+                const lastIdx = path.length - 1;
+                const prevPos = Hex.toWorld(path[lastIdx - 1].c, path[lastIdx - 1].r);
+                const lastPos = Hex.toWorld(path[lastIdx].c, path[lastIdx].r);
+                rotation = Hex.snapAngle(Math.atan2(lastPos.z - prevPos.z, lastPos.x - prevPos.x));
+            } else {
+                const startPos = Hex.toWorld(unit.c, unit.r);
+                const destPos = Hex.toWorld(destHex.c, destHex.r);
+                rotation = Hex.snapAngle(Math.atan2(destPos.z - startPos.z, destPos.x - startPos.x));
+            }
+
+            Renderer.showDragGhost(unit, destHex.c, destHex.r, rotation);
+
+            // Show path arrows
+            if (canAttack && attackPath) {
+                // Add enemy hex to path for attack visualization
+                Renderer.showPathArrows([...attackPath, { c: hex.c, r: hex.r }]);
+            } else if (path) {
+                Renderer.showPathArrows(path);
+            }
+
+            State.dragTarget = { hex: destHex, enemy, rotation, path };
+        } else {
+            Renderer.hideDragGhost();
+            Renderer.hidePathArrows();
+            State.dragTarget = null;
+        }
+    },
+
+    onMouseDown(e) {
+        if (e.button === 2) {
+            Renderer.camDragging = true;
+            Renderer.camPrevMouse = { x: e.clientX, y: e.clientY };
+            return;
+        }
+
+        if (e.button !== 0) return;
+        if (State.phase === 'animating') return;
+
+        this.mouseDownPos = { x: e.clientX, y: e.clientY };
+        UI.hideActionMenu();
+
+        // Check if clicking on own unit with AP
+        if (this.hoveredUnit &&
+            this.hoveredUnit.team === State.activeTeam &&
+            this.hoveredUnit.ap > 0 &&
+            !this.hoveredUnit.engaged) {
+
+            State.isDragging = true;
+            State.dragUnit = this.hoveredUnit;
+            State.selectedUnit = this.hoveredUnit;
+        }
+    },
+
+    onMouseUp(e) {
+        if (e.button === 2) {
+            Renderer.camDragging = false;
+            return;
+        }
+
+        if (e.button !== 0) return;
+
+        const wasDragging = State.phase === 'moving';
+        const dragDist = Math.hypot(e.clientX - this.mouseDownPos.x, e.clientY - this.mouseDownPos.y);
+
+        if (wasDragging && State.dragTarget) {
+            // Execute move/attack
+            const { hex, enemy, rotation, path } = State.dragTarget;
+            const unit = State.dragUnit;
+
+            if (enemy) {
+                // Attack
+                Logic.executeAttack(unit, hex, enemy, rotation);
+            } else {
+                // Move
+                const data = State.reachableHexes.get(`${hex.c},${hex.r}`);
+                if (data) {
+                    Logic.executeMove(unit, hex.c, hex.r, data.cost, rotation, data.path);
+                }
+            }
+        } else if (State.isDragging && dragDist < 10) {
+            // Was a click - show action menu
+            const unit = State.dragUnit;
+            if (unit) {
+                const pos = Hex.toWorld(unit.c, unit.r);
+                const screenPos = this.worldToScreen(pos.x, 1.5, pos.z);
+                UI.showActionMenu(screenPos.x, screenPos.y, unit);
+            }
+        }
+
+        // Cleanup
+        State.isDragging = false;
+        State.dragUnit = null;
+        State.dragTarget = null;
+        State.phase = 'idle';
+        State.reachableHexes.clear();
+        Renderer.hideDragGhost();
+        Renderer.hidePathArrows();
+        Renderer.updateHexColors();
+    },
+
+    worldToScreen(x, y, z) {
+        const vec = new THREE.Vector3(x, y, z);
+        vec.project(Renderer.camera);
+        return {
+            x: (vec.x + 1) / 2 * window.innerWidth,
+            y: (-vec.y + 1) / 2 * window.innerHeight
+        };
+    }
+};
+
+// ============================================================================
+// GAME LOGIC
+// ============================================================================
+const Logic = {
+    // Calculate reachable hexes from unit position (with path)
+    calculateReachable(unit) {
+        if (unit.engaged) return new Map();
+
+        const reachable = new Map();
+        const startPath = [{ c: unit.c, r: unit.r }];
+        const queue = [{ c: unit.c, r: unit.r, cost: 0, path: startPath }];
+        const visited = new Set([`${unit.c},${unit.r}`]);
+
+        while (queue.length > 0) {
+            queue.sort((a, b) => a.cost - b.cost);
+            const curr = queue.shift();
+
+            if (curr.cost < unit.ap) {
+                const inZoC = this.isInEnemyZoC(curr.c, curr.r, unit.team);
+
+                for (const n of Hex.neighbors(curr.c, curr.r)) {
+                    const key = `${n.c},${n.r}`;
+                    const cell = State.grid.get(key);
+
+                    if (cell?.valid && !State.units.some(u => u.c === n.c && u.r === n.r)) {
+                        const nextInZoC = this.isInEnemyZoC(n.c, n.r, unit.team);
+                        const stepCost = (inZoC && nextInZoC) ? 2 : 1;
+                        const newCost = curr.cost + stepCost;
+
+                        if (newCost <= unit.ap && (!visited.has(key) || (reachable.get(key)?.cost > newCost))) {
+                            visited.add(key);
+                            const newPath = [...curr.path, { c: n.c, r: n.r }];
+                            reachable.set(key, { cost: newCost, path: newPath });
+                            queue.push({ c: n.c, r: n.r, cost: newCost, path: newPath });
+                        }
+                    }
+                }
+            }
+        }
+
+        reachable.delete(`${unit.c},${unit.r}`);
+        return reachable;
+    },
+
+    // Check if hex is in enemy Zone of Control
+    isInEnemyZoC(c, r, friendlyTeam) {
+        return Hex.neighbors(c, r).some(n =>
+            State.units.some(u => u.c === n.c && u.r === n.r && u.team !== friendlyTeam)
+        );
+    },
+
+    // Execute move with animation along path
+    executeMove(unit, destC, destR, cost, rotation, path) {
+        State.phase = 'animating';
+
+        // If we have a path with multiple segments, animate along it
+        if (path && path.length > 2) {
+            this.animateAlongPath(unit, path, cost, rotation);
+        } else {
+            // Simple direct animation
+            const startPos = Hex.toWorld(unit.c, unit.r);
+            const endPos = Hex.toWorld(destC, destR);
+
+            Animation.play({
+                duration: 400,
+                onUpdate: (t) => {
+                    const mesh = Renderer.unitMeshes.get(unit);
+                    if (mesh) {
+                        const ease = 1 - Math.pow(1 - t, 2);
+                        mesh.position.x = startPos.x + (endPos.x - startPos.x) * ease;
+                        mesh.position.z = startPos.z + (endPos.z - startPos.z) * ease;
+                        mesh.position.y = 0.2 + Math.sin(t * Math.PI) * 0.3;
+                        mesh.userData.inner.rotation.y = rotation;
+                    }
+                },
+                onComplete: () => {
+                    unit.c = destC;
+                    unit.r = destR;
+                    unit.ap -= cost;
+                    unit.rotation = rotation;
+                    unit.freeTurns = 1;
+                    State.phase = 'idle';
+                    Renderer.updateUnit(unit);
+                }
+            });
+        }
+    },
+
+    // Animate unit moving along a path
+    animateAlongPath(unit, path, cost, finalRotation) {
+        let segmentIndex = 1;  // Start from second point (first is current position)
+        const segmentDuration = 250;  // Time per segment
+
+        const animateSegment = () => {
+            if (segmentIndex >= path.length) {
+                // Done - apply final state
+                const lastHex = path[path.length - 1];
+                unit.c = lastHex.c;
+                unit.r = lastHex.r;
+                unit.ap -= cost;
+                unit.rotation = finalRotation;
+                unit.freeTurns = 1;
+                State.phase = 'idle';
+                Renderer.updateUnit(unit);
+                return;
+            }
+
+            const from = path[segmentIndex - 1];
+            const to = path[segmentIndex];
+            const fromPos = Hex.toWorld(from.c, from.r);
+            const toPos = Hex.toWorld(to.c, to.r);
+            const segmentRotation = Hex.snapAngle(Math.atan2(toPos.z - fromPos.z, toPos.x - fromPos.x));
+
+            Animation.play({
+                duration: segmentDuration,
+                onUpdate: (t) => {
+                    const mesh = Renderer.unitMeshes.get(unit);
+                    if (mesh) {
+                        const ease = t;
+                        mesh.position.x = fromPos.x + (toPos.x - fromPos.x) * ease;
+                        mesh.position.z = fromPos.z + (toPos.z - fromPos.z) * ease;
+                        mesh.position.y = 0.2 + Math.sin(t * Math.PI) * 0.15;
+                        mesh.userData.inner.rotation.y = segmentRotation;
+                    }
+                },
+                onComplete: () => {
+                    segmentIndex++;
+                    animateSegment();
+                }
+            });
+        };
+
+        animateSegment();
+    },
+
+    // Execute attack
+    executeAttack(unit, attackFromHex, enemy, rotation) {
+        State.phase = 'animating';
+
+        const needsMove = attackFromHex.c !== unit.c || attackFromHex.r !== unit.r;
+
+        if (needsMove) {
+            const data = State.reachableHexes.get(`${attackFromHex.c},${attackFromHex.r}`);
+            const cost = data ? data.cost : 0;
+
+            const startPos = Hex.toWorld(unit.c, unit.r);
+            const endPos = Hex.toWorld(attackFromHex.c, attackFromHex.r);
+
+            Animation.play({
+                duration: 400,
+                onUpdate: (t) => {
+                    const mesh = Renderer.unitMeshes.get(unit);
+                    if (mesh) {
+                        const ease = 1 - Math.pow(1 - t, 2);
+                        mesh.position.x = startPos.x + (endPos.x - startPos.x) * ease;
+                        mesh.position.z = startPos.z + (endPos.z - startPos.z) * ease;
+                        mesh.position.y = 0.2 + Math.sin(t * Math.PI) * 0.2;
+                    }
+                },
+                onComplete: () => {
+                    unit.c = attackFromHex.c;
+                    unit.r = attackFromHex.r;
+                    unit.ap -= cost;
+                    this.startCombat(unit, enemy, rotation);
+                }
+            });
+        } else {
+            this.startCombat(unit, enemy, rotation);
+        }
+    },
+
+    // Start melee combat
+    startCombat(attacker, defender, attackerRotation) {
+        attacker.rotation = attackerRotation;
+        attacker.ap = 0;
+
+        // Calculate backstab
+        const aPos = Hex.toWorld(attacker.c, attacker.r);
+        const dPos = Hex.toWorld(defender.c, defender.r);
+        const attackAngle = Math.atan2(aPos.z - dPos.z, aPos.x - dPos.x);
+        const angleDiff = Math.abs(Hex.normalizeAngle(attackAngle - defender.rotation));
+        const isBackstab = angleDiff > Math.PI / 2;
+
+        // Set engagement
+        attacker.engaged = defender;
+        attacker.isAggressor = true;
+        defender.engaged = attacker;
+        defender.isAggressor = false;
+
+        // Calculate damage
+        let damage = CONFIG.UNITS[attacker.type].dmg;
+        if (isBackstab) {
+            damage += 1;
+            defender.rotation = Hex.snapAngle(attackAngle);
+        }
+
+        // Animate combat
+        this.animateCombatStrike(attacker, defender, damage, () => {
+            if (defender.hp > 0) {
+                // Defender retaliates
+                const retDamage = 1;
+                this.animateCombatStrike(defender, attacker, retDamage, () => {
+                    this.finishCombat(attacker, defender);
+                });
+            } else {
+                this.finishCombat(attacker, defender);
+            }
+        });
+    },
+
+    animateCombatStrike(striker, victim, damage, callback) {
+        const strikerPos = Hex.toWorld(striker.c, striker.r);
+        const victimPos = Hex.toWorld(victim.c, victim.r);
+        const angle = Math.atan2(victimPos.z - strikerPos.z, victimPos.x - strikerPos.x);
+
+        Animation.play({
+            duration: 300,
+            onUpdate: (t) => {
+                const mesh = Renderer.unitMeshes.get(striker);
+                if (mesh) {
+                    const lunge = Math.sin(t * Math.PI) * 0.4;
+                    mesh.position.x = strikerPos.x + Math.cos(angle) * lunge;
+                    mesh.position.z = strikerPos.z + Math.sin(angle) * lunge;
+                }
+            },
+            onComplete: () => {
+                victim.hp -= damage;
+                Renderer.updateUnit(striker);
+                Renderer.updateUnit(victim);
+                if (callback) callback();
+            }
+        });
+    },
+
+    finishCombat(attacker, defender) {
+        // Remove dead units
+        [attacker, defender].forEach(unit => {
+            if (unit.hp <= 0) {
+                // Clear engagements
+                State.units.forEach(u => {
+                    if (u.engaged === unit) {
+                        u.engaged = null;
+                        u.isAggressor = false;
+                    }
+                });
+
+                // Move attacker to defender's position if defender died
+                if (unit === defender && attacker.hp > 0) {
+                    attacker.c = defender.c;
+                    attacker.r = defender.r;
+                }
+
+                Renderer.removeUnit(unit);
+                State.units = State.units.filter(u => u !== unit);
+            }
+        });
+
+        Renderer.updateAllUnits();
+        State.phase = 'idle';
+
+        // Check victory
+        const winner = this.checkVictory();
+        if (winner) {
+            UI.showVictory(winner);
+        }
+    },
+
+    // Handle ranged attack
+    executeShoot(archer, targetC, targetR) {
+        State.phase = 'animating';
+
+        const startPos = Hex.toWorld(archer.c, archer.r);
+        const endPos = Hex.toWorld(targetC, targetR);
+        const angle = Math.atan2(endPos.z - startPos.z, endPos.x - startPos.x);
+
+        archer.rotation = Hex.snapAngle(angle);
+        archer.ap -= 1;
+        Renderer.updateUnit(archer);
+
+        // Create arrow projectile
+        const arrowGeo = new THREE.ConeGeometry(0.08, 0.4, 8);
+        const arrowMat = new THREE.MeshStandardMaterial({
+            color: archer.team === 'red' ? CONFIG.RED : CONFIG.GREEN
+        });
+        const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+        arrow.rotation.x = Math.PI / 2;
+        arrow.rotation.z = angle;
+        Renderer.scene.add(arrow);
+
+        Animation.play({
+            duration: 400,
+            onUpdate: (t) => {
+                arrow.position.x = startPos.x + (endPos.x - startPos.x) * t;
+                arrow.position.z = startPos.z + (endPos.z - startPos.z) * t;
+                arrow.position.y = 0.8 + Math.sin(t * Math.PI) * 0.5;
+            },
+            onComplete: () => {
+                Renderer.scene.remove(arrow);
+
+                const target = State.units.find(u => u.c === targetC && u.r === targetR);
+                if (target) {
+                    // Calculate backstab
+                    const tPos = Hex.toWorld(target.c, target.r);
+                    const hitAngle = Math.atan2(startPos.z - tPos.z, startPos.x - tPos.x);
+                    const angleDiff = Math.abs(Hex.normalizeAngle(hitAngle - target.rotation));
+                    const isBackstab = angleDiff > Math.PI / 2;
+
+                    let damage = isBackstab ? 2 : 1;
+                    if (isBackstab) {
+                        target.rotation = Hex.snapAngle(hitAngle);
+                    }
+
+                    target.hp -= damage;
+                    Renderer.updateUnit(target);
+
+                    if (target.hp <= 0) {
+                        State.units.forEach(u => {
+                            if (u.engaged === target) {
+                                u.engaged = null;
+                                u.isAggressor = false;
+                            }
+                        });
+                        Renderer.removeUnit(target);
+                        State.units = State.units.filter(u => u !== target);
+                    }
+                }
+
+                State.phase = 'idle';
+
+                const winner = this.checkVictory();
+                if (winner) UI.showVictory(winner);
+            }
+        });
+    },
+
+    // Rotate unit
+    rotateUnit(unit, direction) {
+        const newRotation = Hex.snapAngle(unit.rotation + direction * Math.PI / 3);
+
+        if (unit.freeTurns > 0) {
+            unit.freeTurns--;
+        } else if (unit.ap > 0) {
+            unit.ap--;
+        } else {
+            return;
+        }
+
+        unit.rotation = newRotation;
+        Renderer.updateUnit(unit);
+    },
+
+    // Check victory condition
+    checkVictory() {
+        const redGeneral = State.units.find(u => u.team === 'red' && u.type === 'general');
+        const greenGeneral = State.units.find(u => u.team === 'green' && u.type === 'general');
+
+        if (!redGeneral) return 'green';
+        if (!greenGeneral) return 'red';
+        return null;
+    },
+
+    // End turn
+    endTurn() {
+        // Handle unresolved engagements
+        const activeTeamColor = State.activeTeam;
+        State.units.filter(u => u.team === activeTeamColor && u.engaged && !u.hasFought).forEach(unit => {
+            if (unit.engaged && unit.engaged.hp > 0) {
+                // Enemy attacks
+                const enemy = unit.engaged;
+                unit.hp -= 1;
+
+                if (unit.hp <= 0) {
+                    State.units.forEach(u => {
+                        if (u.engaged === unit) {
+                            u.engaged = null;
+                            u.isAggressor = false;
+                        }
+                    });
+                    Renderer.removeUnit(unit);
+                    State.units = State.units.filter(u => u !== unit);
+                }
+            }
+        });
+
+        // Switch teams
+        State.activeTeam = State.activeTeam === 'red' ? 'green' : 'red';
+        if (State.activeTeam === 'red') State.turn++;
+
+        // Reset AP for new active team
+        State.units.filter(u => u.team === State.activeTeam).forEach(unit => {
+            unit.ap = CONFIG.UNITS[unit.type].ap;
+            unit.freeTurns = 1;
+            unit.hasFought = false;
+        });
+
+        State.selectedUnit = null;
+        State.phase = 'idle';
+        UI.updateTurnDisplay();
+        Renderer.updateAllUnits();
+        Renderer.updateHexColors();
+
+        // Check victory
+        const winner = this.checkVictory();
+        if (winner) {
+            UI.showVictory(winner);
+            return;
+        }
+
+        // AI turn
+        if (State.mode === 'ai' && State.activeTeam === 'green') {
+            setTimeout(() => AI.takeTurn(), 1000);
+        }
+    }
+};
+
+// ============================================================================
+// ANIMATION SYSTEM
+// ============================================================================
+const Animation = {
+    play({ duration, onUpdate, onComplete }) {
+        const startTime = performance.now();
+
+        const tick = () => {
+            const elapsed = performance.now() - startTime;
+            const t = Math.min(elapsed / duration, 1);
+
+            onUpdate(t);
+
+            if (t < 1) {
+                requestAnimationFrame(tick);
+            } else if (onComplete) {
+                onComplete();
+            }
+        };
+
+        requestAnimationFrame(tick);
+    }
+};
+
+// ============================================================================
+// AI SYSTEM
+// ============================================================================
+const AI = {
+    takeTurn() {
+        const units = State.units.filter(u => u.team === 'green' && u.hp > 0);
+        this.processUnit(units, 0);
+    },
+
+    processUnit(units, index) {
+        if (State.phase === 'animating') {
+            setTimeout(() => this.processUnit(units, index), 200);
+            return;
+        }
+
+        if (index >= units.length) {
+            Logic.endTurn();
+            return;
+        }
+
+        const unit = units[index];
+        if (!State.units.includes(unit) || unit.hp <= 0) {
+            this.processUnit(units, index + 1);
+            return;
+        }
+
+        const action = this.decideAction(unit);
+
+        if (action.type === 'none' || (unit.ap <= 0 && unit.freeTurns <= 0)) {
+            setTimeout(() => this.processUnit(units, index + 1), 300);
+            return;
+        }
+
+        this.executeAction(unit, action, () => {
+            const shouldContinue = action.type === 'move' || action.type === 'rotate';
+            if (shouldContinue && (unit.ap > 0 || unit.freeTurns > 0)) {
+                setTimeout(() => this.processUnit(units, index), 500);
+            } else {
+                setTimeout(() => this.processUnit(units, index + 1), 500);
+            }
+        });
+    },
+
+    decideAction(unit) {
+        // If engaged as defender, counter or defend
+        if (unit.engaged && !unit.isAggressor) {
+            if (unit.type !== 'archer' && unit.ap >= 1) {
+                return { type: 'counter' };
+            }
+            return { type: 'defend' };
+        }
+
+        // Archer: try to shoot
+        if (unit.type === 'archer' && unit.ap >= 1 && !unit.engaged) {
+            const target = this.findShootTarget(unit);
+            if (target) return { type: 'shoot', target };
+        }
+
+        // Melee: try to attack adjacent enemy
+        if (unit.type !== 'archer' && unit.ap > 0) {
+            const enemy = this.findAdjacentEnemy(unit);
+            if (enemy) return { type: 'attack', target: enemy };
+        }
+
+        // Move toward enemy
+        if (unit.ap > 0 && !unit.engaged) {
+            const moveTarget = this.findBestMove(unit);
+            if (moveTarget) return { type: 'move', target: moveTarget };
+        }
+
+        // Rotate toward enemy
+        if (unit.freeTurns > 0 || unit.ap > 0) {
+            const dir = this.getBestRotation(unit);
+            if (dir !== 0) return { type: 'rotate', direction: dir };
+        }
+
+        return { type: 'none' };
+    },
+
+    findAdjacentEnemy(unit) {
+        for (const n of Hex.neighbors(unit.c, unit.r)) {
+            const enemy = State.units.find(u => u.c === n.c && u.r === n.r && u.team !== unit.team);
+            if (enemy) return enemy;
+        }
+        return null;
+    },
+
+    findShootTarget(archer) {
+        const enemies = State.units.filter(u => u.team !== archer.team);
+        let best = null, bestScore = -Infinity;
+
+        for (const enemy of enemies) {
+            const dist = Hex.distance(archer.c, archer.r, enemy.c, enemy.r);
+            if (dist <= 3 && dist > 0) {
+                const aPos = Hex.toWorld(archer.c, archer.r);
+                const ePos = Hex.toWorld(enemy.c, enemy.r);
+                const angle = Math.atan2(aPos.z - ePos.z, aPos.x - ePos.x);
+                const isBackstab = Math.abs(Hex.normalizeAngle(angle - enemy.rotation)) > Math.PI / 2;
+
+                const score = (10 - enemy.hp) + (isBackstab ? 5 : 0);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = enemy;
+                }
+            }
+        }
+        return best;
+    },
+
+    findBestMove(unit) {
+        const reachable = Logic.calculateReachable(unit);
+        if (reachable.size === 0) return null;
+
+        const enemies = State.units.filter(u => u.team !== unit.team);
+        if (enemies.length === 0) return null;
+
+        let best = null, bestScore = -Infinity;
+
+        reachable.forEach((data, key) => {
+            const [c, r] = key.split(',').map(Number);
+            let minDist = Infinity;
+
+            for (const enemy of enemies) {
+                const dist = Hex.distance(c, r, enemy.c, enemy.r);
+                if (dist < minDist) minDist = dist;
+            }
+
+            const score = -minDist * 10 - data.cost;
+            if (score > bestScore) {
+                bestScore = score;
+                best = { c, r, cost: data.cost, path: data.path };
+            }
+        });
+
+        return best;
+    },
+
+    getBestRotation(unit) {
+        const enemies = State.units.filter(u => u.team !== unit.team);
+        if (enemies.length === 0) return 0;
+
+        let closest = null, minDist = Infinity;
+        for (const enemy of enemies) {
+            const dist = Hex.distance(unit.c, unit.r, enemy.c, enemy.r);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = enemy;
+            }
+        }
+
+        if (closest) {
+            const uPos = Hex.toWorld(unit.c, unit.r);
+            const ePos = Hex.toWorld(closest.c, closest.r);
+            const targetAngle = Math.atan2(ePos.z - uPos.z, ePos.x - uPos.x);
+            const diff = Hex.normalizeAngle(targetAngle - unit.rotation);
+            return diff > 0 ? 1 : -1;
+        }
+        return 0;
+    },
+
+    executeAction(unit, action, callback) {
+        switch (action.type) {
+            case 'counter':
+                unit.isAggressor = true;
+                unit.engaged.isAggressor = false;
+                Logic.startCombat(unit, unit.engaged, unit.rotation);
+                setTimeout(callback, 800);
+                break;
+
+            case 'defend':
+                if (unit.engaged) {
+                    Logic.startCombat(unit.engaged, unit, unit.engaged.rotation);
+                }
+                setTimeout(callback, 800);
+                break;
+
+            case 'shoot':
+                Logic.executeShoot(unit, action.target.c, action.target.r);
+                setTimeout(callback, 600);
+                break;
+
+            case 'attack':
+                const ePos = Hex.toWorld(action.target.c, action.target.r);
+                const uPos = Hex.toWorld(unit.c, unit.r);
+                const rotation = Hex.snapAngle(Math.atan2(ePos.z - uPos.z, ePos.x - uPos.x));
+                Logic.startCombat(unit, action.target, rotation);
+                setTimeout(callback, 800);
+                break;
+
+            case 'move':
+                const dest = action.target;
+                const path = dest.path;
+                // Calculate rotation from last segment of path
+                let moveRotation;
+                if (path && path.length >= 2) {
+                    const lastIdx = path.length - 1;
+                    const prevPos = Hex.toWorld(path[lastIdx - 1].c, path[lastIdx - 1].r);
+                    const lastPos = Hex.toWorld(path[lastIdx].c, path[lastIdx].r);
+                    moveRotation = Hex.snapAngle(Math.atan2(lastPos.z - prevPos.z, lastPos.x - prevPos.x));
+                } else {
+                    const startPos = Hex.toWorld(unit.c, unit.r);
+                    const endPos = Hex.toWorld(dest.c, dest.r);
+                    moveRotation = Hex.snapAngle(Math.atan2(endPos.z - startPos.z, endPos.x - startPos.x));
+                }
+                Logic.executeMove(unit, dest.c, dest.r, dest.cost, moveRotation, path);
+                const animDuration = path && path.length > 2 ? path.length * 250 + 100 : 500;
+                setTimeout(callback, animDuration);
+                break;
+
+            case 'rotate':
+                Logic.rotateUnit(unit, action.direction);
+                setTimeout(callback, 200);
+                break;
+
+            default:
+                callback();
+        }
+    }
+};
+
+// ============================================================================
+// UI SYSTEM
+// ============================================================================
+const UI = {
+    init() {
+        // Mode selection
+        document.querySelectorAll('.menu-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                State.mode = btn.dataset.mode;
+            });
+        });
+
+        // Action menu buttons
+        document.querySelectorAll('.action-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.handleAction(btn.dataset.action));
+        });
+    },
+
+    showActionMenu(x, y, unit) {
+        const menu = document.getElementById('actionMenu');
+        menu.style.display = 'flex';
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+
+        // Show/hide buttons based on unit state
+        const canMove = unit.ap > 0 && !unit.engaged;
+        const canShoot = unit.type === 'archer' && unit.ap >= 1 && !unit.engaged;
+        const canDefend = unit.engaged && !unit.isAggressor;
+        const canCounter = unit.engaged && !unit.isAggressor && unit.type !== 'archer' && unit.ap >= 1;
+
+        document.querySelector('[data-action="move"]').style.display = canMove ? 'block' : 'none';
+        document.querySelector('[data-action="shoot"]').style.display = canShoot ? 'block' : 'none';
+        document.querySelector('[data-action="defend"]').style.display = canDefend ? 'block' : 'none';
+        document.querySelector('[data-action="counter"]').style.display = canCounter ? 'block' : 'none';
+    },
+
+    hideActionMenu() {
+        document.getElementById('actionMenu').style.display = 'none';
+    },
+
+    handleAction(action) {
+        const unit = State.selectedUnit;
+        if (!unit) return;
+
+        this.hideActionMenu();
+
+        switch (action) {
+            case 'move':
+                State.phase = 'moving';
+                State.reachableHexes = Logic.calculateReachable(unit);
+                Renderer.updateHexColors();
+                break;
+
+            case 'shoot':
+                State.phase = 'aiming';
+                Renderer.updateHexColors();
+                // Click handler for shooting target
+                const clickHandler = (e) => {
+                    const hex = Renderer.getHexAt(e.clientX, e.clientY);
+                    if (hex) {
+                        const dist = Hex.distance(unit.c, unit.r, hex.c, hex.r);
+                        if (dist <= 3 && dist > 0) {
+                            Logic.executeShoot(unit, hex.c, hex.r);
+                        }
+                    }
+                    State.phase = 'idle';
+                    State.selectedUnit = null;
+                    Renderer.updateHexColors();
+                    Renderer.renderer.domElement.removeEventListener('click', clickHandler);
+                };
+                setTimeout(() => {
+                    Renderer.renderer.domElement.addEventListener('click', clickHandler);
+                }, 100);
+                break;
+
+            case 'defend':
+                if (unit.engaged) {
+                    Logic.startCombat(unit.engaged, unit, unit.engaged.rotation);
+                }
+                State.selectedUnit = null;
+                break;
+
+            case 'counter':
+                if (unit.engaged) {
+                    unit.isAggressor = true;
+                    unit.engaged.isAggressor = false;
+                    Logic.startCombat(unit, unit.engaged, unit.rotation);
+                }
+                State.selectedUnit = null;
+                break;
+
+            case 'rotateL':
+                Logic.rotateUnit(unit, -1);
+                break;
+
+            case 'rotateR':
+                Logic.rotateUnit(unit, 1);
+                break;
+        }
+    },
+
+    showUnitInfo(unit) {
+        const panel = document.getElementById('unitInfo');
+        panel.style.display = 'block';
+        document.getElementById('infoName').textContent = unit.type;
+        document.getElementById('infoHP').textContent = `${unit.hp}/${unit.maxHp}`;
+        document.getElementById('infoAP').textContent = `${unit.ap}/${CONFIG.UNITS[unit.type].ap}`;
+    },
+
+    hideUnitInfo() {
+        document.getElementById('unitInfo').style.display = 'none';
+    },
+
+    updateTurnDisplay() {
+        document.getElementById('turnNumber').textContent = State.turn;
+        const indicator = document.getElementById('teamIndicator');
+        indicator.className = State.activeTeam;
+        indicator.textContent = State.activeTeam.toUpperCase() + ' TURN';
+    },
+
+    showVictory(winner) {
+        const modal = document.getElementById('victoryModal');
+        const box = document.getElementById('victoryBox');
+        const title = document.getElementById('victoryTitle');
+        const msg = document.getElementById('victoryMsg');
+
+        box.className = 'victory-box ' + winner;
+        title.textContent = winner.toUpperCase() + ' WINS!';
+        msg.textContent = winner === 'red'
+            ? 'The Red Army is victorious!'
+            : 'The Green Army is victorious!';
+
+        modal.style.display = 'flex';
+    },
+
+    hideVictory() {
+        document.getElementById('victoryModal').style.display = 'none';
+    }
+};
+
+// ============================================================================
+// GAME CONTROLLER
+// ============================================================================
+const Game = {
+    init() {
+        Renderer.init();
+        UI.init();
+        Renderer.buildGrid();
+        Renderer.render();
+    },
+
+    start() {
+        document.getElementById('startMenu').classList.add('hidden');
+        this.setupUnits();
+        Renderer.buildUnits();
+        UI.updateTurnDisplay();
+    },
+
+    setupUnits() {
+        State.reset();
+
+        const createUnit = (c, r, team, type) => ({
+            c, r, team, type,
+            hp: CONFIG.UNITS[type].hp,
+            maxHp: CONFIG.UNITS[type].hp,
+            ap: CONFIG.UNITS[type].ap,
+            rotation: team === 'red' ? 0 : Math.PI,
+            freeTurns: 1,
+            engaged: null,
+            isAggressor: false,
+            hasFought: false
+        });
+
+        // Red team
+        State.units.push(createUnit(0, 4, 'red', 'general'));
+        State.units.push(createUnit(1, 2, 'red', 'knight'));
+        State.units.push(createUnit(1, 6, 'red', 'knight'));
+        State.units.push(createUnit(0, 3, 'red', 'shieldman'));
+        State.units.push(createUnit(1, 4, 'red', 'shieldman'));
+        State.units.push(createUnit(0, 5, 'red', 'shieldman'));
+        State.units.push(createUnit(1, 3, 'red', 'archer'));
+        State.units.push(createUnit(1, 5, 'red', 'archer'));
+
+        // Green team
+        State.units.push(createUnit(10, 4, 'green', 'general'));
+        State.units.push(createUnit(9, 2, 'green', 'knight'));
+        State.units.push(createUnit(9, 6, 'green', 'knight'));
+        State.units.push(createUnit(9, 3, 'green', 'shieldman'));
+        State.units.push(createUnit(9, 4, 'green', 'shieldman'));
+        State.units.push(createUnit(9, 5, 'green', 'shieldman'));
+        State.units.push(createUnit(8, 3, 'green', 'archer'));
+        State.units.push(createUnit(8, 5, 'green', 'archer'));
+    },
+
+    restart() {
+        UI.hideVictory();
+        this.setupUnits();
+        Renderer.buildUnits();
+        UI.updateTurnDisplay();
+        Renderer.updateHexColors();
+    },
+
+    toMenu() {
+        UI.hideVictory();
+        document.getElementById('startMenu').classList.remove('hidden');
+        State.reset();
+        Renderer.unitMeshes.forEach(m => Renderer.scene.remove(m));
+        Renderer.unitMeshes.clear();
+    },
+
+    endTurn() {
+        if (State.phase === 'animating') return;
+        Logic.endTurn();
+    }
+};
+
+// ============================================================================
+// INITIALIZE
+// ============================================================================
+Game.init();
+</script>
+</body>
+</html>
